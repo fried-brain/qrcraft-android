@@ -123,7 +123,7 @@ class QrGalleryTest {
     }
 
     @Test fun wifiPasswordCanBeRestoredFromSavedPayloadWithoutMetadataField() {
-        assertEquals("p;ass\\word", extractWifiPasswordFromPayload("WIFI:T:WPA;S:Home;P:p\\\\;ass\\\\\\\\word;;"))
+        assertEquals("p;ass\\word", extractWifiPasswordFromPayload("WIFI:T:WPA;S:Home;P:p\\;ass\\\\word;;"))
         assertEquals("", extractWifiPasswordFromPayload("WIFI:T:nopass;S:Guest;P:;;"))
     }
 
