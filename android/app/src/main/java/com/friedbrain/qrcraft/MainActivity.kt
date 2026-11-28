@@ -14,6 +14,14 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -173,7 +181,24 @@ private fun QRCraftApp() {
             } else {
                 Column(modifier = Modifier.fillMaxSize()) {
                     Box(modifier = Modifier.weight(1f)) {
-                        when (selectedDestination) {
+                        AnimatedContent(
+                            targetState = selectedDestination,
+                            transitionSpec = {
+                                val movingForward = targetState.ordinal > initialState.ordinal
+                                (fadeIn(animationSpec = tween(360, delayMillis = 35, easing = FastOutSlowInEasing)) +
+                                    slideInHorizontally(
+                                        animationSpec = tween(440, easing = FastOutSlowInEasing),
+                                        initialOffsetX = { width -> if (movingForward) width / 7 else -width / 7 }
+                                    )) togetherWith
+                                    (fadeOut(animationSpec = tween(220, easing = FastOutSlowInEasing)) +
+                                        slideOutHorizontally(
+                                            animationSpec = tween(360, easing = FastOutSlowInEasing),
+                                            targetOffsetX = { width -> if (movingForward) -width / 9 else width / 9 }
+                                        ))
+                            },
+                            label = "qrcraft-screen-transition"
+                        ) { destination ->
+                        when (destination) {
                             QrDestination.HOME -> Column(
                                 modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp)
                             ) {
@@ -571,6 +596,7 @@ private fun QRCraftApp() {
                 }
                 Spacer(Modifier.height(8.dp))
                             }
+                        }
                         }
                     }
                     QrBottomNavigation(
