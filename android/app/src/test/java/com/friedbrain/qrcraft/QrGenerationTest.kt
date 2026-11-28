@@ -1,15 +1,72 @@
 package com.friedbrain.qrcraft
 
-import com.google.zxing.BarcodeFormat
-import com.google.zxing.qrcode.QRCodeWriter
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class QrGenerationTest {
     @Test
     fun generatesQrMatrixForText() {
-        val matrix = QRCodeWriter().encode("https://example.com", BarcodeFormat.QR_CODE, 256, 256)
+        val matrix = com.google.zxing.qrcode.QRCodeWriter().encode(
+            "https://example.com",
+            com.google.zxing.BarcodeFormat.QR_CODE,
+            256,
+            256
+        )
         assertTrue(matrix.width > 0)
         assertTrue(matrix.height > 0)
+    }
+
+    @Test
+    fun urlAddsHttpsWhenSchemeIsMissing() {
+        assertEquals("https://example.com", buildQrPayload(QrInput(QrType.URL, text = "example.com")))
+    }
+
+    @Test
+    fun urlPreservesExistingScheme() {
+        assertEquals("http://example.com", buildQrPayload(QrInput(QrType.URL, text = "http://example.com")))
+    }
+
+    @Test
+    fun textPayloadIsTrimmed() {
+        assertEquals("Hello world", buildQrPayload(QrInput(QrType.TEXT, text = " Hello world ")))
+    }
+
+    @Test
+    fun emptyTextIsRejected() {
+        assertNull(buildQrPayload(QrInput(QrType.TEXT, text = "   ")))
+    }
+
+    @Test
+    fun wifiPayloadIncludesNetworkAndPassword() {
+        assertEquals(
+            "WIFI:T:WPA;S:Home;P:secret;;",
+            buildQrPayload(QrInput(QrType.WIFI, wifiName = "Home", wifiPassword = "secret"))
+        )
+    }
+
+    @Test
+    fun openWifiHasNoPassword() {
+        assertEquals(
+            "WIFI:T:nopass;S:Guest;P:;;",
+            buildQrPayload(QrInput(QrType.WIFI, wifiName = "Guest", wifiPassword = "ignored", wifiSecurity = "nopass"))
+        )
+    }
+
+    @Test
+    fun contactPayloadContainsVCardFields() {
+        val payload = buildQrPayload(QrInput(QrType.CONTACT, contactName = "Aman Verma", contactPhone = "12345", contactEmail = "a@example.com"))
+        assertTrue(payload!!.contains("BEGIN:VCARD"))
+        assertTrue(payload.contains("FN:Aman Verma"))
+        assertTrue(payload.contains("TEL;TYPE=CELL:12345"))
+        assertTrue(payload.contains("EMAIL:a@example.com"))
+        assertTrue(payload.endsWith("END:VCARD"))
+    }
+
+    @Test
+    fun contactRequiresNameAndOneContactMethod() {
+        assertNull(buildQrPayload(QrInput(QrType.CONTACT, contactName = "Aman")))
+        assertNull(buildQrPayload(QrInput(QrType.CONTACT, contactPhone = "12345")))
     }
 }
