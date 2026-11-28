@@ -36,7 +36,7 @@ The GitHub Actions workflow builds the debug APK on pushes and pull requests.
 
 ## Development status
 
-The project currently includes offline URL, text, Wi-Fi and vCard contact QR generation, PNG export and image sharing. Scanner, history, advanced styling and release signing will follow as separate milestones.
+The project currently includes offline URL, text, Wi-Fi and vCard contact QR generation, PNG export and image sharing. The camera-based QR scanner uses CameraX and the bundled on-device ML Kit barcode model. It supports flashlight control, copying scan results, opening detected HTTP(S) links, and a local recent-scan history. Advanced styling and release signing remain future milestones.
 
 ## Privacy
 
