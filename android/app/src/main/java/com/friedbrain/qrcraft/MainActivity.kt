@@ -151,7 +151,7 @@ private fun QRCraftApp() {
     val logoPickerLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri != null) {
             runCatching {
-                val decoded = context.contentResolver.openInputStream(uri)?.use(BitmapFactory::decodeStream)
+                val decoded = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
                     ?: error("Could not read that image.")
                 val outputFile = File(context.filesDir, "custom_qr_logo.png")
                 FileOutputStream(outputFile).use {
@@ -833,7 +833,7 @@ private fun createQrBitmap(
             }
         }
         if (addLogo) {
-            val logo = customLogoFile?.takeIf { it.exists() }?.let(BitmapFactory::decodeFile)
+            val logo = customLogoFile?.takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.absolutePath) }
                 ?: BitmapFactory.decodeResource(context.resources, R.drawable.qrcraft_qr_logo)
                 ?: error("QRCraft logo asset could not be loaded.")
             val boxSize = size * 0.19f
