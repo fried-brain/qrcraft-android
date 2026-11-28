@@ -82,6 +82,7 @@ import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -163,8 +164,7 @@ private fun QRCraftApp() {
                         require(bounds.outWidth > 0 && bounds.outHeight > 0) { "Could not read that image." }
                         val maxDimension = 512
                         var sample = 1
-                        while (bounds.outWidth / (sample * 2) >= maxDimension &&
-                            bounds.outHeight / (sample * 2) >= maxDimension) sample *= 2
+                        while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxDimension) sample *= 2
                         val options = BitmapFactory.Options().apply { inSampleSize = sample; inPreferredConfig = Bitmap.Config.ARGB_8888 }
                         val decoded = resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
                             ?: error("Could not decode that image.")
