@@ -69,6 +69,7 @@ private val Muted = Color(0xFFA5A9BC)
 
 @Composable
 private fun QRCraftApp() {
+    val context = LocalContext.current
     var selectedType by remember { mutableStateOf(QrType.URL) }
     var text by remember { mutableStateOf("") }
     var wifiName by remember { mutableStateOf("") }
@@ -80,8 +81,7 @@ private fun QRCraftApp() {
     var qrBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var message by remember { mutableStateOf("Choose a QR type and enter its details.") }
     var showScanner by remember { mutableStateOf(false) }
-    var scanHistory by remember { mutableStateOf(loadScanHistory(context = androidx.compose.ui.platform.LocalContext.current)) }
-    val context = LocalContext.current
+    var scanHistory by remember { mutableStateOf(loadScanHistory(context)) }
     val saveImageLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri: Uri? ->
         val bitmap = qrBitmap
         if (uri == null) {
