@@ -769,10 +769,20 @@ private fun createQrBitmap(
                 when {
                     inFinderZone || moduleStyle == QrModuleStyle.SQUARE ->
                         canvas.drawRect(left, top, right, bottom, paint)
-                    moduleStyle == QrModuleStyle.ROUNDED ->
-                        canvas.drawRoundRect(RectF(left, top, right, bottom), module * 0.28f, module * 0.28f, paint)
+                    moduleStyle == QrModuleStyle.ROUNDED -> {
+                        // Leave a small, even channel between modules so the rounded
+                        // silhouette remains visible at both high and low QR densities.
+                        val inset = module * 0.055f
+                        val radius = module * 0.38f
+                        canvas.drawRoundRect(
+                            RectF(left + inset, top + inset, right - inset, bottom - inset),
+                            radius,
+                            radius,
+                            paint
+                        )
+                    }
                     moduleStyle == QrModuleStyle.DOTS ->
-                        canvas.drawCircle(left + module / 2f, top + module / 2f, module * 0.43f, paint)
+                        canvas.drawCircle(left + module / 2f, top + module / 2f, module * 0.36f, paint)
                 }
             }
         }
