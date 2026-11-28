@@ -61,6 +61,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -79,6 +80,8 @@ import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -101,6 +104,7 @@ private val Muted = QrGlassTheme.muted
 @Composable
 private fun QRCraftApp() {
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
     val galleryRepository = remember {
         QrGalleryRepository(
             File(context.filesDir, "qr_gallery"),
@@ -150,19 +154,48 @@ private fun QRCraftApp() {
     )
     val logoPickerLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri != null) {
-            runCatching {
-                val decoded = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
-                    ?: error("Could not read that image.")
-                val outputFile = File(context.filesDir, "custom_qr_logo.png")
-                FileOutputStream(outputFile).use {
-                    if (!decoded.compress(Bitmap.CompressFormat.PNG, 100, it)) error("Could not save that logo.")
+            coroutineScope.launch {
+                val result = runCatching {
+                    withContext(Dispatchers.IO) {
+                        val resolver = context.contentResolver
+                        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                        resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+                        require(bounds.outWidth > 0 && bounds.outHeight > 0) { "Could not read that image." }
+                        val maxDimension = 512
+                        var sample = 1
+                        while (bounds.outWidth / (sample * 2) >= maxDimension &&
+                            bounds.outHeight / (sample * 2) >= maxDimension) sample *= 2
+                        val options = BitmapFactory.Options().apply { inSampleSize = sample; inPreferredConfig = Bitmap.Config.ARGB_8888 }
+                        val decoded = resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+                            ?: error("Could not decode that image.")
+                        val tempFile = File(context.filesDir, "custom_qr_logo.tmp")
+                        val targetFile = File(context.filesDir, "custom_qr_logo.png")
+                        try {
+                            FileOutputStream(tempFile).use { output ->
+                                check(decoded.compress(Bitmap.CompressFormat.PNG, 100, output)) { "Could not encode that logo." }
+                                output.flush()
+                                output.fd.sync()
+                            }
+                            check(tempFile.renameTo(targetFile) || run {
+                                val backup = File(context.filesDir, "custom_qr_logo.bak")
+                                if (targetFile.exists()) check(targetFile.renameTo(backup)) { "Could not preserve the current logo." }
+                                val moved = tempFile.renameTo(targetFile)
+                                if (!moved && backup.exists()) backup.renameTo(targetFile)
+                                if (moved) backup.delete()
+                                moved
+                            }) { "Could not save that logo." }
+                        } finally {
+                            decoded.recycle()
+                            tempFile.delete()
+                        }
+                        targetFile
+                    }
                 }
-                decoded.recycle()
-                customLogoFile = outputFile
-                qrBitmap = null
-                message = "Your logo is ready. Generate again to apply it."
-            }.onFailure {
-                message = it.message ?: "Could not use that image."
+                result.onSuccess { file ->
+                    customLogoFile = file
+                    qrBitmap = null
+                    message = "Your logo is ready. Generate again to apply it."
+                }.onFailure { message = it.message ?: "Could not use that image." }
             }
         }
     }
@@ -251,11 +284,12 @@ private fun QRCraftApp() {
                                             selectedModuleStyle = entry.moduleStyle
                                             exportSize = entry.exportSize
                                             includeLogo = entry.includeLogo
+                                            customLogoFile = galleryRepository.loadLogo(entry)
                                             generatedPayload = entry.payload
                                             qrBitmap = restored.bitmap
                                             message = "Restored from My Gallery."
                                             selectedDestination = QrDestination.CREATE
-                                        } ?: run { galleryStatus = "This saved QR image is missing or damaged." }
+                                        } ?: run { message = "This saved QR image is missing or damaged." }
                                     }
                                 )
                             }
@@ -284,6 +318,7 @@ private fun QRCraftApp() {
                                             selectedModuleStyle = entry.moduleStyle
                                             exportSize = entry.exportSize
                                             includeLogo = entry.includeLogo
+                                            customLogoFile = galleryRepository.loadLogo(entry)
                                             generatedPayload = entry.payload
                                             qrBitmap = restored.bitmap
                                             message = "Restored from My Gallery."
@@ -628,7 +663,7 @@ private fun QRCraftApp() {
                                     saveGeneratedQrToGallery(
                                         context, galleryRepository, qrBitmap, generatedPayload, selectedType,
                                         text, wifiName, wifiSecurity, contactName, contactPhone, contactEmail,
-                                        selectedPaletteIndex, selectedModuleStyle, exportSize, includeLogo,
+                                        selectedPaletteIndex, selectedModuleStyle, exportSize, includeLogo, customLogoFile,
                                         confirmSensitiveWifi = false,
                                         onSaved = { galleryEntries = galleryRepository.list(); message = "Saved to My Gallery." },
                                         onError = { message = it }
@@ -680,10 +715,10 @@ private fun QRCraftApp() {
                     saveGeneratedQrToGallery(
                         context, galleryRepository, qrBitmap, generatedPayload, selectedType,
                         text, wifiName, wifiSecurity, contactName, contactPhone, contactEmail,
-                        selectedPaletteIndex, selectedModuleStyle, exportSize, includeLogo,
+                        selectedPaletteIndex, selectedModuleStyle, exportSize, includeLogo, customLogoFile,
                         confirmSensitiveWifi = true,
-                        onSaved = { galleryEntries = galleryRepository.list(); galleryStatus = "Wi-Fi QR saved to this device." },
-                        onError = { galleryStatus = it }
+                        onSaved = { galleryEntries = galleryRepository.list(); message = "Wi-Fi QR saved to this device." },
+                        onError = { message = it }
                     )
                 }) { Text("Save on this device") }
             },
@@ -737,6 +772,7 @@ private fun saveGeneratedQrToGallery(
     moduleStyle: QrModuleStyle,
     exportSize: Int,
     includeLogo: Boolean,
+    customLogoFile: File?,
     confirmSensitiveWifi: Boolean,
     onSaved: () -> Unit,
     onError: (String) -> Unit
@@ -765,7 +801,7 @@ private fun saveGeneratedQrToGallery(
         createdAt = now,
         updatedAt = now
     )
-    runCatching { repository.saveBitmap(entry, bitmap, confirmSensitiveWifi) }
+    runCatching { repository.saveBitmap(entry, bitmap, confirmSensitiveWifi, customLogoFile) }
         .onSuccess { onSaved() }
         .onFailure { onError(it.message ?: "Could not save this QR design.") }
 }
