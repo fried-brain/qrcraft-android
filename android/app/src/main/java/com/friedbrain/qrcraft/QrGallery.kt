@@ -113,7 +113,8 @@ class QrGalleryRepository(
         val entries = list()
         val target = entries.firstOrNull { it.id == id } ?: return false
         metadataStore.write(encodeEntries(entries.filterNot { it.id == id }))
-        File(directory, target.imageFileName).delete()
+        val imageFile = File(directory, target.imageFileName)
+        check(!imageFile.exists() || imageFile.delete()) { "Design metadata was removed, but its PNG could not be deleted." }
         return true
     }
 
