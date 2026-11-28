@@ -41,7 +41,7 @@ fun QrHomeScreen(
             Text("Create something worth sharing.", color = QrGlassTheme.muted, fontSize = 15.sp)
         }
         QrGlassPanel(modifier = Modifier.fillMaxWidth()) {
-            Text("CREATE SOMETHING", color = QrGlassTheme.violet, fontSize = 11.sp)
+            Text("CREATE SOMETHING", color = QrGlassTheme.accent, fontSize = 11.sp)
             Text("Turn links, notes, Wi-Fi and contacts into beautiful QR codes.", color = QrGlassTheme.text, fontSize = 16.sp)
             QrBrandButton(text = "Create a QR code", onClick = onCreate, modifier = Modifier.fillMaxWidth())
             Button(
@@ -53,7 +53,7 @@ fun QrHomeScreen(
         }
         QrGlassPanel(modifier = Modifier.fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("MY GALLERY", color = QrGlassTheme.violet, fontSize = 11.sp)
+                Text("MY GALLERY", color = QrGlassTheme.accent, fontSize = 11.sp)
                 androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
                 androidx.compose.material3.TextButton(onClick = onGallery) { Text("View all") }
             }
