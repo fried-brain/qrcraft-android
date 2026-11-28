@@ -6,8 +6,11 @@ plugins {
 
 val qrcraftBrandResDir = layout.buildDirectory.dir("generated/qrcraftBrandRes")
 val prepareQrcraftBrandAssets by tasks.registering(Copy::class) {
-    from(rootProject.file("../Assets/QRCraft-AppIcon.png")) {
+    from(rootProject.file("../Assets/QRCRAFT-BrandLogo.png")) {
         rename { "qrcraft_brand_logo.png" }
+    }
+    from(rootProject.file("../Assets/QRCRAFT-BrandLogo.png")) {
+        rename { "qrcraft_qr_logo.png" }
     }
     from(rootProject.file("../Assets/QRCraft-AppIcon.png")) {
         rename { "qrcraft_app_icon.png" }
