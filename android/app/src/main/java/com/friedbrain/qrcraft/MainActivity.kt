@@ -169,7 +169,10 @@ private fun QRCraftApp() {
                         val options = BitmapFactory.Options().apply { inSampleSize = sample; inPreferredConfig = Bitmap.Config.ARGB_8888 }
                         val decoded = resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
                             ?: error("Could not decode that image.")
-                        val tempFile = File(context.filesDir, "custom_qr_logo.tmp")
+                        // Each picker operation owns its staging files, so overlapping imports
+                        // cannot overwrite or rename another import's temporary image.
+                        val tempFile = File.createTempFile("custom_qr_logo_", ".tmp", context.filesDir)
+                        val backupFile = File.createTempFile("custom_qr_logo_backup_", ".bak", context.filesDir)
                         val targetFile = File(context.filesDir, "custom_qr_logo.png")
                         try {
                             FileOutputStream(tempFile).use { output ->
@@ -177,17 +180,18 @@ private fun QRCraftApp() {
                                 output.flush()
                                 output.fd.sync()
                             }
-                            check(tempFile.renameTo(targetFile) || run {
-                                val backup = File(context.filesDir, "custom_qr_logo.bak")
-                                if (targetFile.exists()) check(targetFile.renameTo(backup)) { "Could not preserve the current logo." }
-                                val moved = tempFile.renameTo(targetFile)
-                                if (!moved && backup.exists()) backup.renameTo(targetFile)
-                                if (moved) backup.delete()
-                                moved
-                            }) { "Could not save that logo." }
+                            backupFile.delete()
+                            if (targetFile.exists()) {
+                                check(targetFile.renameTo(backupFile)) { "Could not preserve the current logo." }
+                            }
+                            val moved = tempFile.renameTo(targetFile)
+                            if (!moved && backupFile.exists()) backupFile.renameTo(targetFile)
+                            check(moved) { "Could not save that logo." }
+                            backupFile.delete()
                         } finally {
                             decoded.recycle()
                             tempFile.delete()
+                            backupFile.delete()
                         }
                         targetFile
                     }
@@ -286,7 +290,13 @@ private fun QRCraftApp() {
                                             selectedModuleStyle = entry.moduleStyle
                                             exportSize = entry.exportSize
                                             includeLogo = entry.includeLogo
-                                            customLogoFile = galleryRepository.loadLogo(entry)
+                                            customLogoFile = galleryRepository.loadLogo(entry)?.let { savedLogo ->
+                                                // The editor owns this working copy. Gallery assets stay
+                                                // private to their saved design until that design is deleted.
+                                                val workingLogo = File(context.filesDir, "custom_qr_logo.png")
+                                                savedLogo.copyTo(workingLogo, overwrite = true)
+                                                workingLogo
+                                            }
                                             generatedPayload = entry.payload
                                             qrBitmap = restored.bitmap
                                             message = "Restored from My Gallery."
@@ -324,7 +334,13 @@ private fun QRCraftApp() {
                                             selectedModuleStyle = entry.moduleStyle
                                             exportSize = entry.exportSize
                                             includeLogo = entry.includeLogo
-                                            customLogoFile = galleryRepository.loadLogo(entry)
+                                            customLogoFile = galleryRepository.loadLogo(entry)?.let { savedLogo ->
+                                                // The editor owns this working copy. Gallery assets stay
+                                                // private to their saved design until that design is deleted.
+                                                val workingLogo = File(context.filesDir, "custom_qr_logo.png")
+                                                savedLogo.copyTo(workingLogo, overwrite = true)
+                                                workingLogo
+                                            }
                                             generatedPayload = entry.payload
                                             qrBitmap = restored.bitmap
                                             message = "Restored from My Gallery."
