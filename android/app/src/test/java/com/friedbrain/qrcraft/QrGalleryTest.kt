@@ -69,7 +69,7 @@ class QrGalleryTest {
             fail("Wi-Fi QR save must require confirmation")
         } catch (_: IllegalArgumentException) { }
         val saved = repository.save(entry(QrType.WIFI), byteArrayOf(1, 2, 3), confirmSensitiveWifi = true)
-        val json = org.json.JSONObject(store.value).getJSONObject(0)
+        val json = org.json.JSONArray(store.value).getJSONObject(0)
         assertFalse(json.has("wifiPassword"))
         assertTrue(saved.payload.contains("secret123"))
     }
