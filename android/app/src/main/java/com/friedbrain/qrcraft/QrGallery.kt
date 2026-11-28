@@ -218,7 +218,7 @@ fun extractWifiPasswordFromPayload(payload: String): String {
         if (escaped) {
             result.append(char)
             escaped = false
-        } else if (char == '\\\\') {
+        } else if (char == '\\') {
             escaped = true
         } else if (char == ';') {
             break
@@ -226,6 +226,6 @@ fun extractWifiPasswordFromPayload(payload: String): String {
             result.append(char)
         }
     }
-    if (escaped) result.append('\\\\')
+    if (escaped) result.append('\\')
     return result.toString()
 }
