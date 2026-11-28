@@ -4,6 +4,20 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+val qrcraftBrandResDir = layout.buildDirectory.dir("generated/qrcraftBrandRes")
+val prepareQrcraftBrandAssets by tasks.registering(Copy::class) {
+    from(rootProject.file("../Assets/QRCRAFT-BrandLogo.png")) {
+        rename { "qrcraft_brand_logo.png" }
+    }
+    from(rootProject.file("../Assets/QRCraft-AppIcon.png")) {
+        rename { "qrcraft_app_icon.png" }
+    }
+    from(rootProject.file("../Assets/QRCRAFT-STARTINGSCREEN.png")) {
+        rename { "qrcraft_starting_screen.png" }
+    }
+    into(qrcraftBrandResDir.map { it.dir("drawable-nodpi") })
+}
+
 android {
     namespace = "com.friedbrain.qrcraft"
     compileSdk = 35
@@ -12,8 +26,8 @@ android {
         applicationId = "com.friedbrain.qrcraft"
         minSdk = 24
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.4.0"
+        versionCode = 5
+        versionName = "0.5.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -33,7 +47,10 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
+    sourceSets.getByName("main").res.srcDir(qrcraftBrandResDir)
 }
+
+tasks.named("preBuild").configure { dependsOn(prepareQrcraftBrandAssets) }
 
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
