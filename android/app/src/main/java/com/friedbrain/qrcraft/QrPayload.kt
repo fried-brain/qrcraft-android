@@ -131,7 +131,7 @@ fun validateQrInput(input: QrInput): Map<String, String> {
 }
 
 fun isValidPhoneNumber(value: String): Boolean {
-    if (!Regex("^\\\\+?[0-9][0-9\\\\s().-]*$").matches(value)) return false
+    if (!Regex("""^\+?[0-9][0-9\s().-]*$""").matches(value)) return false
     val digits = value.count { it.isDigit() }
     return digits in 7..15
 }
