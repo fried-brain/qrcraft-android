@@ -69,4 +69,30 @@ class QrGenerationTest {
         assertNull(buildQrPayload(QrInput(QrType.CONTACT, contactName = "Aman")))
         assertNull(buildQrPayload(QrInput(QrType.CONTACT, contactPhone = "12345")))
     }
+    @Test
+    fun urlRejectsPlainText() {
+        assertNull(buildQrPayload(QrInput(QrType.URL, text = "hello")))
+    }
+
+    @Test
+    fun urlRejectsMalformedAddressesAndSpaces() {
+        assertNull(buildQrPayload(QrInput(QrType.URL, text = "https://")))
+        assertNull(buildQrPayload(QrInput(QrType.URL, text = "not a website")))
+        assertNull(buildQrPayload(QrInput(QrType.URL, text = "example..com")))
+    }
+
+    @Test
+    fun urlRejectsUnsupportedSchemes() {
+        assertNull(buildQrPayload(QrInput(QrType.URL, text = "ftp://example.com")))
+        assertNull(buildQrPayload(QrInput(QrType.URL, text = "javascript:alert(1)")))
+    }
+
+    @Test
+    fun urlAcceptsValidDomainAndPath() {
+        assertEquals(
+            "https://example.com/path?q=hello",
+            buildQrPayload(QrInput(QrType.URL, text = "example.com/path?q=hello"))
+        )
+    }
+
 }
