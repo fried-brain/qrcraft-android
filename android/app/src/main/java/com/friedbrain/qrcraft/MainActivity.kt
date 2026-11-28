@@ -16,6 +16,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -266,7 +267,7 @@ private fun QRCraftApp() {
                     Text("Four formats. Private, fast and offline.", color = Muted, fontSize = 14.sp)
                 }
 
-                Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(22.dp)) {
+                Card(modifier = Modifier.fillMaxWidth().border(1.dp, QrGlassTheme.border, RoundedCornerShape(22.dp)), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(22.dp)) {
                     Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("QR TYPE", color = Violet, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                         Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -559,7 +560,7 @@ private fun QRCraftApp() {
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("100% on-device generation", color = Muted, fontSize = 11.sp)
-                    Text("QRCraft • v0.5", color = Muted, fontSize = 11.sp)
+                    Text("QRCraft • v0.6", color = Muted, fontSize = 11.sp)
                 }
                 Spacer(Modifier.height(8.dp))
                             }
