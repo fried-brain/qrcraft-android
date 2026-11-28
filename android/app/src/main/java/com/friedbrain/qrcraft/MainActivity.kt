@@ -21,6 +21,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -190,12 +191,12 @@ private fun QRCraftApp() {
                                 val movingForward = targetState.ordinal > initialState.ordinal
                                 (fadeIn(animationSpec = tween(360, delayMillis = 35, easing = FastOutSlowInEasing)) +
                                     slideInHorizontally(
-                                        animationSpec = tween(440, easing = FastOutSlowInEasing),
+                                        animationSpec = spring(dampingRatio = 0.86f, stiffness = 280f),
                                         initialOffsetX = { width -> if (movingForward) width / 7 else -width / 7 }
                                     )) togetherWith
                                     (fadeOut(animationSpec = tween(220, easing = FastOutSlowInEasing)) +
                                         slideOutHorizontally(
-                                            animationSpec = tween(360, easing = FastOutSlowInEasing),
+                                            animationSpec = spring(dampingRatio = 0.9f, stiffness = 320f),
                                             targetOffsetX = { width -> if (movingForward) -width / 9 else width / 9 }
                                         ))
                             },
