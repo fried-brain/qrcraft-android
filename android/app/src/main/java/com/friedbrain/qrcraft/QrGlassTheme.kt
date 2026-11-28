@@ -4,14 +4,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -20,28 +20,77 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 object QrGlassTheme {
-    val background = Color(0xFF080914)
-    val surface = Color(0xB81A1B30)
-    val surfaceRaised = Color(0xD322243B)
-    val violet = Color(0xFF9560FF)
-    val blue = Color(0xFF287BFF)
-    val magenta = Color(0xFFDA43E8)
-    val text = Color(0xFFF8F7FF)
-    val muted = Color(0xFFA9ADC3)
-    val border = Color(0x44D9D5FF)
-    val brandGradient = Brush.linearGradient(listOf(violet, blue, magenta))
+    val background = Color(0xFFECEEF3)
+    val surface = Color(0xBFFFFFFF)
+    val surfaceRaised = Color(0xE6FFFFFF)
+    val accent = Color(0xFFFF8500)
+    val violet = accent
+    val blue = Color(0xFF79BCEB)
+    val magenta = Color(0xFFD7A6D2)
+    val text = Color(0xFF202127)
+    val muted = Color(0xFF858791)
+    val border = Color(0xD9FFFFFF)
+    val backgroundGradient = Brush.linearGradient(
+        colors = listOf(Color(0xFFF8F8FA), Color(0xFFE6E8EF), Color(0xFFF4F4F6))
+    )
+    val brandGradient = Brush.linearGradient(listOf(accent, Color(0xFFFFA326)))
     val glassGradient = Brush.linearGradient(
-        listOf(Color(0xD12A2444), Color(0xB8172036), Color(0xA51D1630))
+        listOf(Color(0xDFFFFFFF), Color(0xAFFFFFFF), Color(0xBFE7E9F0))
     )
 }
 
 enum class QrDestination(val label: String, val symbol: String) {
     HOME("Home", "⌂"),
-    CREATE("Create", "＋"),
-    GALLERY("Gallery", "▦")
+    CREATE("Create", "▦"),
+    GALLERY("Gallery", "▤")
+}
+
+@Composable
+fun QrGlassBackdrop(
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
+    Box(modifier = modifier.background(QrGlassTheme.backgroundGradient)) {
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .size(340.dp)
+                .background(
+                    Brush.radialGradient(
+                        listOf(Color(0x5599A7D0), Color(0x2299A7D0), Color.Transparent)
+                    ),
+                    CircleShape
+                )
+        )
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .size(380.dp)
+                .background(
+                    Brush.radialGradient(
+                        listOf(Color(0x44B3A0D1), Color(0x1AB3A0D1), Color.Transparent)
+                    ),
+                    CircleShape
+                )
+        )
+        Box(
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .size(190.dp)
+                .background(
+                    Brush.radialGradient(listOf(Color(0x33A6C7E5), Color.Transparent)),
+                    CircleShape
+                )
+        )
+        content()
+    }
 }
 
 @Composable
@@ -52,15 +101,16 @@ fun QrGlassPanel(
     Surface(
         modifier = modifier
             .clip(RoundedCornerShape(26.dp))
-            .background(QrGlassTheme.glassGradient)
             .border(1.dp, QrGlassTheme.border, RoundedCornerShape(26.dp)),
         color = QrGlassTheme.surface,
         shape = RoundedCornerShape(26.dp),
-        tonalElevation = 5.dp,
-        shadowElevation = 8.dp
+        tonalElevation = 0.dp,
+        shadowElevation = 12.dp
     ) {
-        androidx.compose.foundation.layout.Column(
-            modifier = Modifier.padding(18.dp),
+        Column(
+            modifier = Modifier
+                .background(QrGlassTheme.glassGradient)
+                .padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             content = content
         )
@@ -77,18 +127,21 @@ fun QrBrandButton(
     androidx.compose.material3.Button(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
-            .background(if (enabled) QrGlassTheme.brandGradient else Brush.linearGradient(listOf(Color.DarkGray, Color.Gray))),
+        modifier = modifier,
         colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-            containerColor = Color.Transparent,
+            containerColor = QrGlassTheme.accent,
             contentColor = Color.White,
-            disabledContainerColor = Color.DarkGray,
+            disabledContainerColor = Color(0xFFCACBD1),
             disabledContentColor = QrGlassTheme.muted
         ),
-        shape = RoundedCornerShape(16.dp),
-        elevation = androidx.compose.material3.ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 2.dp)
-    ) { Text(text) }
+        shape = RoundedCornerShape(18.dp),
+        elevation = androidx.compose.material3.ButtonDefaults.buttonElevation(
+            defaultElevation = 2.dp,
+            pressedElevation = 0.dp
+        )
+    ) {
+        Text(text, fontWeight = FontWeight.SemiBold)
+    }
 }
 
 @Composable
@@ -96,25 +149,47 @@ fun QrBottomNavigation(
     selected: QrDestination,
     onSelect: (QrDestination) -> Unit
 ) {
-    NavigationBar(
-        containerColor = Color(0xF0121424),
-        contentColor = QrGlassTheme.text,
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 26.dp, vertical = 10.dp)
+            .border(1.dp, Color(0xE6FFFFFF), CircleShape),
+        color = Color(0xDFFFFFFF),
+        shape = CircleShape,
+        shadowElevation = 18.dp,
         tonalElevation = 0.dp
     ) {
-        QrDestination.entries.forEach { destination ->
-            NavigationBarItem(
-                selected = selected == destination,
-                onClick = { onSelect(destination) },
-                icon = { Text(destination.symbol, style = MaterialTheme.typography.titleLarge) },
-                label = { Text(destination.label) },
-                colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = Color.White,
-                    selectedTextColor = QrGlassTheme.violet,
-                    indicatorColor = Color(0x553D2B70),
-                    unselectedIconColor = QrGlassTheme.muted,
-                    unselectedTextColor = QrGlassTheme.muted
-                )
-            )
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            QrDestination.entries.forEach { destination ->
+                val active = selected == destination
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(CircleShape)
+                        .semantics { contentDescription = destination.label }
+                        .background(if (active) QrGlassTheme.accent else Color.Transparent)
+                        .padding(vertical = 7.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(1.dp)
+                ) {
+                    Text(
+                        destination.symbol,
+                        color = if (active) Color.White else QrGlassTheme.text,
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Text(
+                        destination.label,
+                        color = if (active) Color.White else QrGlassTheme.muted,
+                        fontSize = 9.sp,
+                        lineHeight = 10.sp
+                    )
+                }
+            }
         }
     }
 }
