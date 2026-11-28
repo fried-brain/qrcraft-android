@@ -117,6 +117,7 @@ private fun QRCraftApp() {
     var generatedPayload by remember { mutableStateOf<String?>(null) }
     var showWifiSaveConfirmation by remember { mutableStateOf(false) }
     var galleryStatus by remember { mutableStateOf("") }
+    var homeStatusMessage by remember { mutableStateOf("") }
     var selectedType by remember { mutableStateOf(QrType.URL) }
     var text by remember { mutableStateOf("") }
     var wifiName by remember { mutableStateOf("") }
@@ -270,6 +271,7 @@ private fun QRCraftApp() {
                                     onCreate = { selectedDestination = QrDestination.CREATE },
                                     onScan = { showScanner = true },
                                     onGallery = { selectedDestination = QrDestination.GALLERY },
+                                    statusMessage = homeStatusMessage,
                                     onOpenRecent = { entry ->
                                         restoreGalleryEntry(entry, galleryRepository)?.let { restored ->
                                             selectedType = restored.type
@@ -288,8 +290,12 @@ private fun QRCraftApp() {
                                             generatedPayload = entry.payload
                                             qrBitmap = restored.bitmap
                                             message = "Restored from My Gallery."
+                                            homeStatusMessage = ""
                                             selectedDestination = QrDestination.CREATE
-                                        } ?: run { message = "This saved QR image is missing or damaged." }
+                                        } ?: run {
+                                            message = "This saved QR image is missing or damaged."
+                                            homeStatusMessage = message
+                                        }
                                     }
                                 )
                             }
