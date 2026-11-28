@@ -33,3 +33,18 @@ fun isHighContrastQrPalette(preset: QrColorPreset): Boolean {
     val darker = minOf(foreground, background)
     return (lighter + 0.05) / (darker + 0.05) >= 4.5 && background > foreground
 }
+
+enum class QrExportSize(val pixels: Int) {
+    STANDARD(1024),
+    HIGH(1536),
+    ULTRA(2048)
+}
+
+/** Returns true for modules inside one of the three 7x7 QR finder patterns. */
+fun isFinderPatternModule(x: Int, y: Int, matrixSize: Int): Boolean {
+    if (matrixSize < 7 || x !in 0 until matrixSize || y !in 0 until matrixSize) return false
+    val inTopLeft = x < 7 && y < 7
+    val inTopRight = x >= matrixSize - 7 && y < 7
+    val inBottomLeft = x < 7 && y >= matrixSize - 7
+    return inTopLeft || inTopRight || inBottomLeft
+}
