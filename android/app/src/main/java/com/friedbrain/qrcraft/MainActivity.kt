@@ -225,7 +225,7 @@ private fun QRCraftApp() {
                         ) { destination ->
                         when (destination) {
                             QrDestination.HOME -> Column(
-                                modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp)
+                                modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 22.dp, top = 22.dp, end = 22.dp, bottom = 112.dp)
                             ) {
                                 QrHomeScreen(
                                     recentEntries = galleryEntries,
@@ -305,7 +305,7 @@ private fun QRCraftApp() {
                                 )
                             }
                             QrDestination.CREATE -> Column(
-                                modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp),
+                                modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 22.dp, top = 22.dp, end = 22.dp, bottom = 112.dp),
                                 verticalArrangement = Arrangement.spacedBy(18.dp)
                             ) {
                 Row(
@@ -818,8 +818,8 @@ private fun createQrBitmap(
                     moduleStyle == QrModuleStyle.ROUNDED -> {
                         // Leave a small, even channel between modules so the rounded
                         // silhouette remains visible at both high and low QR densities.
-                        val inset = module * 0.09f
-                        val radius = module * 0.42f
+                        val inset = qrModuleInset(module)
+                        val radius = qrModuleCornerRadius(module)
                         canvas.drawRoundRect(
                             RectF(left + inset, top + inset, right - inset, bottom - inset),
                             radius,
@@ -828,7 +828,7 @@ private fun createQrBitmap(
                         )
                     }
                     moduleStyle == QrModuleStyle.DOTS ->
-                        canvas.drawCircle(left + module / 2f, top + module / 2f, module * 0.40f, paint)
+                        canvas.drawCircle(left + module / 2f, top + module / 2f, qrModuleDotRadius(module), paint)
                 }
             }
         }
