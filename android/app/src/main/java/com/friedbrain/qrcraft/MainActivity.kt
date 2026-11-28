@@ -402,9 +402,9 @@ private fun QRCraftApp() {
                                     message = if (result != null) "Your ${selectedType.label} QR code is ready." else "Couldn't generate this QR code."
                                 }
                             },
-                            modifier = Modifier.fillMaxWidth().height(52.dp),
+                            modifier = Modifier.fillMaxWidth().height(52.dp).background(QrGlassTheme.brandGradient, RoundedCornerShape(14.dp)),
                             shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Violet, contentColor = Color.White)
+                            colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Color.White)
                         ) {
                             Text("Generate QR code", fontWeight = FontWeight.Bold)
                         }
@@ -412,7 +412,7 @@ private fun QRCraftApp() {
                 }
 
 
-                Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(22.dp)) {
+                Card(modifier = Modifier.fillMaxWidth().border(1.dp, QrGlassTheme.border, RoundedCornerShape(22.dp)), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(22.dp)) {
                     Column(modifier = Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("CUSTOMIZE QR", color = Violet, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                         Text("COLOUR PALETTE", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -472,7 +472,7 @@ private fun QRCraftApp() {
                 }
 
                 Card(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().border(1.dp, QrGlassTheme.border, RoundedCornerShape(22.dp)),
                     colors = CardDefaults.cardColors(containerColor = Panel),
                     shape = RoundedCornerShape(22.dp)
                 ) {
@@ -548,7 +548,7 @@ private fun QRCraftApp() {
                 }
 
                 if (scanHistory.isNotEmpty()) {
-                    Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
+                    Card(modifier = Modifier.fillMaxWidth().border(1.dp, QrGlassTheme.border, RoundedCornerShape(18.dp)), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
                         Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("RECENT SCANS", color = Violet, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 1.5.sp)
                             scanHistory.take(5).forEach { item ->
