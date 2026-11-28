@@ -23,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.spring
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -161,7 +162,7 @@ fun QrBottomNavigation(
 ) {
     val animatedIndex by animateFloatAsState(
         targetValue = selected.ordinal.toFloat(),
-        animationSpec = tween(durationMillis = 520, easing = FastOutSlowInEasing),
+        animationSpec = spring(dampingRatio = 0.68f, stiffness = 260f),
         label = "bottom-navigation-indicator"
     )
     Surface(
@@ -192,7 +193,7 @@ fun QrBottomNavigation(
                     val active = selected == destination
                     val iconColor by androidx.compose.animation.animateColorAsState(
                         targetValue = if (active) Color.White else QrGlassTheme.text,
-                        animationSpec = tween(300, easing = FastOutSlowInEasing),
+                        animationSpec = spring(dampingRatio = 0.78f, stiffness = 420f),
                         label = "navigation-icon-color"
                     )
                     val labelColor by androidx.compose.animation.animateColorAsState(
