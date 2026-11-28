@@ -164,6 +164,12 @@ private fun QRCraftApp() {
                                 value = text, onValueChange = { text = it },
                                 modifier = Modifier.fillMaxWidth(), singleLine = true,
                                 placeholder = { Text("example.com") }, label = { Text("Website address") },
+                                isError = text.isNotBlank() && normalizeWebUrl(text) == null,
+                                supportingText = {
+                                    if (text.isNotBlank() && normalizeWebUrl(text) == null) {
+                                        Text("Enter a valid website, such as example.com")
+                                    }
+                                },
                                 shape = RoundedCornerShape(14.dp)
                             )
                             QrType.TEXT -> OutlinedTextField(
@@ -231,7 +237,8 @@ private fun QRCraftApp() {
                                 if (payload == null) {
                                     qrBitmap = null
                                     message = when (selectedType) {
-                                        QrType.URL, QrType.TEXT -> "Enter some content first."
+                                        QrType.URL -> "Enter a valid website address, such as example.com."
+                                        QrType.TEXT -> "Enter some content first."
                                         QrType.WIFI -> "Enter your Wi-Fi network name."
                                         QrType.CONTACT -> "Enter a name and phone or email."
                                     }
