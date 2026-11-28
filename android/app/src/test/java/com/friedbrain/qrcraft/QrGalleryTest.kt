@@ -118,8 +118,7 @@ class QrGalleryTest {
         val logo = File(temporaryFolder.root, "saved-design-logo.png").apply { writeBytes(byteArrayOf(4, 5, 6)) }
         val saved = repository.save(entry(), byteArrayOf(1, 2, 3), logoBytes = logo.readBytes())
         val galleryOwnedLogo = repository.loadLogo(saved)!!
-        val editorWorkingCopy = File(temporaryFolder.root, "editor-working-copy.png")
-        galleryOwnedLogo.copyTo(editorWorkingCopy, overwrite = true)
+        val editorWorkingCopy = createEditorLogoWorkingCopy(galleryOwnedLogo, temporaryFolder.root)
 
         assertTrue(editorWorkingCopy.delete())
         assertTrue(galleryOwnedLogo.exists())
