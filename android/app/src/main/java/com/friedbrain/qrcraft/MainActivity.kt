@@ -164,7 +164,7 @@ private fun QRCraftApp() {
                         require(bounds.outWidth > 0 && bounds.outHeight > 0) { "Could not read that image." }
                         val maxDimension = 512
                         var sample = 1
-                        while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxDimension) sample *= 2
+                        while (maxOf(bounds.outWidth, bounds.outHeight) / sample > maxDimension) sample *= 2
                         val options = BitmapFactory.Options().apply { inSampleSize = sample; inPreferredConfig = Bitmap.Config.ARGB_8888 }
                         val decoded = resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
                             ?: error("Could not decode that image.")
@@ -801,7 +801,7 @@ private fun saveGeneratedQrToGallery(
         createdAt = now,
         updatedAt = now
     )
-    runCatching { repository.saveBitmap(entry, bitmap, confirmSensitiveWifi, customLogoFile) }
+    runCatching { repository.saveBitmap(entry, bitmap, confirmSensitiveWifi, customLogoFile?.takeIf { includeLogo }) }
         .onSuccess { onSaved() }
         .onFailure { onError(it.message ?: "Could not save this QR design.") }
 }
