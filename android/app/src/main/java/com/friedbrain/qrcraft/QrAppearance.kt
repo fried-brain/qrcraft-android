@@ -48,3 +48,12 @@ fun isFinderPatternModule(x: Int, y: Int, matrixSize: Int): Boolean {
     val inBottomLeft = x < 7 && y >= matrixSize - 7
     return inTopLeft || inTopRight || inBottomLeft
 }
+
+/** Corner radius for rounded-square QR modules, deliberately below half the module size. */
+fun qrModuleCornerRadius(moduleSize: Float): Float = moduleSize * 0.22f
+
+/** Radius used by circular QR modules. */
+fun qrModuleDotRadius(moduleSize: Float): Float = moduleSize * 0.40f
+
+/** Small inset keeps rounded-square modules visually separate without turning them into dots. */
+fun qrModuleInset(moduleSize: Float): Float = moduleSize * 0.04f
