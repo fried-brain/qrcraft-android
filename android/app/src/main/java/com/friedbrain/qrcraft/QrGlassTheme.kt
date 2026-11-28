@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
@@ -170,6 +171,7 @@ fun QrBottomNavigation(
                     modifier = Modifier
                         .weight(1f)
                         .clip(CircleShape)
+                        .clickable { onSelect(destination) }
                         .semantics { contentDescription = destination.label }
                         .background(if (active) QrGlassTheme.accent else Color.Transparent)
                         .padding(vertical = 7.dp),
