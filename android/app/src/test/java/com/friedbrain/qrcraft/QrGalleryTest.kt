@@ -112,6 +112,20 @@ class QrGalleryTest {
         assertEquals(saved.logoFileName, restored.logoFileName)
     }
 
+    @Test fun deletingEditorWorkingCopyDoesNotDeleteGalleryOwnedLogo() {
+        val directory = temporaryFolder.newFolder("gallery-owned-logo")
+        val repository = QrGalleryRepository(directory, MemoryMetadataStore())
+        val logo = File(temporaryFolder.root, "saved-design-logo.png").apply { writeBytes(byteArrayOf(4, 5, 6)) }
+        val saved = repository.save(entry(), byteArrayOf(1, 2, 3), logoBytes = logo.readBytes())
+        val galleryOwnedLogo = repository.loadLogo(saved)!!
+        val editorWorkingCopy = File(temporaryFolder.root, "editor-working-copy.png")
+        galleryOwnedLogo.copyTo(editorWorkingCopy, overwrite = true)
+
+        assertTrue(editorWorkingCopy.delete())
+        assertTrue(galleryOwnedLogo.exists())
+        assertArrayEquals(byteArrayOf(4, 5, 6), galleryOwnedLogo.readBytes())
+    }
+
     @Test fun failedMetadataSaveRollsBackPublishedValueAndPng() {
         val directory = temporaryFolder.newFolder("rollback")
         val store = MemoryMetadataStore().apply { failNextWriteAfterPublishing = true }
