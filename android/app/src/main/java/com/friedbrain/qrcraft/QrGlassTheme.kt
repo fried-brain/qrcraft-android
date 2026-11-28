@@ -28,7 +28,8 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
@@ -208,7 +209,7 @@ fun QrBottomNavigation(
                         modifier = Modifier
                             .weight(1f)
                             .clip(CircleShape)
-                            .clickable { onSelect(destination) }
+                            .selectable(selected = active, role = Role.Tab, onClick = { onSelect(destination) })
                             .semantics { contentDescription = destination.label }
                             .padding(vertical = 7.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
