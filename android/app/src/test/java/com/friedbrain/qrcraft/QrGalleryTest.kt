@@ -110,4 +110,21 @@ class QrGalleryTest {
             } catch (_: IllegalArgumentException) { }
         }
     }
+    @Test fun searchMatchesTitleTypeAndPayloadCaseInsensitively() {
+        val items = listOf(
+            entry().copy(id = "1", title = "Work Link"),
+            entry(QrType.WIFI).copy(id = "2", title = "Guest Network"),
+            entry().copy(id = "3", title = "Personal Note", payload = "Meet at the station")
+        )
+        assertEquals("1", filterQrGalleryEntries(items, "work").single().id)
+        assertEquals("2", filterQrGalleryEntries(items, "WI-FI").single().id)
+        assertEquals("3", filterQrGalleryEntries(items, "STATION").single().id)
+        assertEquals(3, filterQrGalleryEntries(items, " ").size)
+    }
+
+    @Test fun wifiPasswordCanBeRestoredFromSavedPayloadWithoutMetadataField() {
+        assertEquals("p;ass\\word", extractWifiPasswordFromPayload("WIFI:T:WPA;S:Home;P:p\\\\;ass\\\\\\\\word;;"))
+        assertEquals("", extractWifiPasswordFromPayload("WIFI:T:nopass;S:Guest;P:;;"))
+    }
+
 }
