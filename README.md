@@ -7,7 +7,9 @@ Create, customize, save and share QR codes without an account or cloud service. 
 ## Product goals
 
 - Generate QR codes for URLs, text, Wi-Fi, contacts, email, phone numbers and SMS.
-- Customize foreground and background colours.
+- Customize QR foreground/background colour presets and module shapes (square, rounded and dots).
+- Optionally add the QRCraft mark using high error correction.
+- Export at 640, 1024 or 1600 pixels.
 - Export QR codes as PNG images using Android's system file picker.
 - Share QR images with other apps through Android's share sheet.
 - Keep a local generation history.
@@ -19,8 +21,8 @@ Create, customize, save and share QR codes without an account or cloud service. 
 - Native Android application
 - Kotlin + Jetpack Compose
 - ZXing Core for offline QR generation
-- Room for local history (planned)
-- CameraX + on-device decoding for scanning (planned)
+- SharedPreferences for local scan history
+- CameraX + bundled ML Kit barcode model for offline QR scanning
 - No backend, account system, cloud database or mandatory network access
 
 ## Build
@@ -36,7 +38,7 @@ The GitHub Actions workflow builds the debug APK on pushes and pull requests.
 
 ## Development status
 
-The project currently includes offline URL, text, Wi-Fi and vCard contact QR generation, PNG export and image sharing. The camera-based QR scanner uses CameraX and the bundled on-device ML Kit barcode model. It supports flashlight control, copying scan results, opening detected HTTP(S) links, and a local recent-scan history. Advanced styling and release signing remain future milestones.
+QRCraft v0.5 includes offline URL, text, Wi-Fi and vCard contact QR generation; URL/contact/Wi-Fi/text validation; CameraX scanning; flashlight control; local scan history; PNG export and image sharing. QR styling includes four contrast-checked palettes, square/rounded/dot modules, optional centre logo, and 640/1024/1600-pixel export. Supplied brand logo, app icon and starting-screen artwork are copied from `Assets/` into generated Android resources during the Gradle build. Release signing remains a future milestone.
 
 ## Privacy
 
