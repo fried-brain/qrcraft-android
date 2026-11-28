@@ -11,8 +11,15 @@ class QrGalleryTest {
     @get:Rule val temporaryFolder = TemporaryFolder()
 
     private class MemoryMetadataStore(var value: String = "[]") : QrGalleryMetadataStore {
+        var failNextWriteAfterPublishing = false
         override fun read(): String = value
-        override fun write(value: String) { this.value = value }
+        override fun write(value: String) {
+            this.value = value
+            if (failNextWriteAfterPublishing) {
+                failNextWriteAfterPublishing = false
+                error("simulated disk failure after in-memory publication")
+            }
+        }
     }
 
     private fun entry(type: QrType = QrType.TEXT) = QrGalleryEntry(
@@ -92,6 +99,45 @@ class QrGalleryTest {
         assertTrue(repository.list().isEmpty())
         assertFalse(File(directory, saved.imageFileName).exists())
         assertFalse(repository.delete(saved.id))
+    }
+
+    @Test fun customLogoIsStoredAndRestoredWithItsGalleryDesign() {
+        val directory = temporaryFolder.newFolder("logos")
+        val repository = QrGalleryRepository(directory, MemoryMetadataStore())
+        val logo = File(temporaryFolder.root, "custom-logo.png").apply { writeBytes(byteArrayOf(9, 8, 7)) }
+        val saved = repository.save(entry(), byteArrayOf(1, 2, 3), logoBytes = logo.readBytes())
+        assertNotNull(saved.logoFileName)
+        assertArrayEquals(byteArrayOf(9, 8, 7), repository.loadLogo(saved)?.readBytes())
+        val restored = QrGalleryRepository.decodeEntries(QrGalleryRepository.encodeEntries(listOf(saved))).single()
+        assertEquals(saved.logoFileName, restored.logoFileName)
+    }
+
+    @Test fun failedMetadataSaveRollsBackPublishedValueAndPng() {
+        val directory = temporaryFolder.newFolder("rollback")
+        val store = MemoryMetadataStore().apply { failNextWriteAfterPublishing = true }
+        val repository = QrGalleryRepository(directory, store)
+        try {
+            repository.save(entry(), byteArrayOf(1, 2, 3))
+            fail("Expected metadata persistence to fail")
+        } catch (_: IllegalStateException) { }
+        assertTrue(repository.list().isEmpty())
+        assertTrue(directory.listFiles().orEmpty().isEmpty())
+    }
+
+    @Test fun deleteCanBeRetriedWhenMetadataWriteFailsAfterPngRemoval() {
+        val directory = temporaryFolder.newFolder("delete-retry")
+        val store = MemoryMetadataStore()
+        val repository = QrGalleryRepository(directory, store)
+        val saved = repository.save(entry(), byteArrayOf(1, 2, 3))
+        store.failNextWriteAfterPublishing = true
+        try {
+            repository.delete(saved.id)
+            fail("Expected metadata persistence to fail")
+        } catch (_: IllegalStateException) { }
+        // The rollback leaves a visible cleanup record even though the PNG is gone.
+        assertEquals(saved.id, repository.list().single().id)
+        assertTrue(repository.delete(saved.id))
+        assertTrue(repository.list().isEmpty())
     }
 
     @Test fun missingAndUnsafeImageFilesReturnNull() {
