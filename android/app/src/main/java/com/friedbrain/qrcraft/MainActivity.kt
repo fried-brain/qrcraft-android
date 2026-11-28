@@ -127,7 +127,10 @@ private fun QRCraftApp() {
     var splashVisible by remember { mutableStateOf(true) }
     var selectedPaletteIndex by remember { mutableStateOf(0) }
     var selectedModuleStyle by remember { mutableStateOf(QrModuleStyle.SQUARE) }
-    var includeLogo by remember { mutableStateOf(false) }
+    var includeLogo by remember { mutableStateOf(true) }
+    var customLogoFile by remember {
+        mutableStateOf(File(context.filesDir, "custom_qr_logo.png").takeIf { it.exists() })
+    }
     var exportSize by remember { mutableStateOf(1024) }
     LaunchedEffect(Unit) {
         delay(1200)
@@ -145,6 +148,24 @@ private fun QRCraftApp() {
             contactEmail = contactEmail
         )
     )
+    val logoPickerLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        if (uri != null) {
+            runCatching {
+                val decoded = context.contentResolver.openInputStream(uri)?.use(BitmapFactory::decodeStream)
+                    ?: error("Could not read that image.")
+                val outputFile = File(context.filesDir, "custom_qr_logo.png")
+                FileOutputStream(outputFile).use {
+                    if (!decoded.compress(Bitmap.CompressFormat.PNG, 100, it)) error("Could not save that logo.")
+                }
+                decoded.recycle()
+                customLogoFile = outputFile
+                qrBitmap = null
+                message = "Your logo is ready. Generate again to apply it."
+            }.onFailure {
+                message = it.message ?: "Could not use that image."
+            }
+        }
+    }
     val saveImageLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri: Uri? ->
         val bitmap = qrBitmap
         if (uri == null) {
@@ -471,11 +492,30 @@ private fun QRCraftApp() {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(checked = includeLogo, onCheckedChange = { includeLogo = it; qrBitmap = null })
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("Add QRCraft logo", color = QrGlassTheme.text)
-                                Text("Centre logo with high error correction", color = Muted, fontSize = 11.sp)
+                                Text(if (customLogoFile == null) "Add QRCraft logo" else "Add your logo", color = QrGlassTheme.text)
+                                Text("A clean centre mark with high error correction", color = Muted, fontSize = 11.sp)
                             }
                         }
-                        Text("Generate again to apply customization. Keep the QR on a light background for reliable scanning.", color = Muted, fontSize = 11.sp)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            TextButton(onClick = { logoPickerLauncher.launch("image/*") }) {
+                                Text(if (customLogoFile == null) "Choose my image" else "Change image", color = QrGlassTheme.accent)
+                            }
+                            if (customLogoFile != null) {
+                                TextButton(onClick = {
+                                    customLogoFile?.delete()
+                                    customLogoFile = null
+                                    qrBitmap = null
+                                    message = "Using the default QRCraft logo."
+                                }) {
+                                    Text("Use QRCraft logo", color = Muted)
+                                }
+                            }
+                        }
+                        Text("Your image stays on this device. Generate again to apply changes. Keep the QR on a light background for reliable scanning.", color = Muted, fontSize = 11.sp)
                     }
                 }
 
@@ -506,7 +546,8 @@ private fun QRCraftApp() {
                                         moduleStyle = selectedModuleStyle,
                                         size = exportSize,
                                         addLogo = includeLogo,
-                                        context = context
+                                        context = context,
+                                        customLogoFile = customLogoFile
                                     )
                                     qrBitmap = result
                                     generatedPayload = if (result != null) payload else null
@@ -736,7 +777,8 @@ private fun createQrBitmap(
     moduleStyle: QrModuleStyle,
     size: Int,
     addLogo: Boolean,
-    context: android.content.Context
+    context: android.content.Context,
+    customLogoFile: File?
 ): Bitmap? {
     if (content.isBlank() || size !in listOf(640, 1024, 1600)) return null
     return runCatching {
@@ -746,7 +788,10 @@ private fun createQrBitmap(
             EncodeHintType.MARGIN to margin,
             EncodeHintType.CHARACTER_SET to "UTF-8"
         )
-        val matrix = QRCodeWriter().encode(content, BarcodeFormat.QR_CODE, size, size, hints)
+        // Ask ZXing for the native module grid, not a pre-scaled pixel bitmap.
+        // Scaling a size x size BitMatrix made every "module" one pixel wide,
+        // which is why Rounded and Dots previously looked identical to Square.
+        val matrix = QRCodeWriter().encode(content, BarcodeFormat.QR_CODE, 1, 1, hints)
         val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         canvas.drawColor(backgroundColor)
@@ -762,18 +807,19 @@ private fun createQrBitmap(
                 val top = y * module
                 val right = left + module
                 val bottom = top + module
-                val inFinderZone =
-                    (x in (margin - 1)..(margin + 7) && y in (margin - 1)..(margin + 7)) ||
-                    (x in (matrix.width - margin - 8)..(matrix.width - margin) && y in (margin - 1)..(margin + 7)) ||
-                    (x in (margin - 1)..(margin + 7) && y in (matrix.height - margin - 8)..(matrix.height - margin))
+                val inFinderZone = isFinderPatternModule(
+                    x - margin,
+                    y - margin,
+                    matrix.width - margin * 2
+                )
                 when {
                     inFinderZone || moduleStyle == QrModuleStyle.SQUARE ->
                         canvas.drawRect(left, top, right, bottom, paint)
                     moduleStyle == QrModuleStyle.ROUNDED -> {
                         // Leave a small, even channel between modules so the rounded
                         // silhouette remains visible at both high and low QR densities.
-                        val inset = module * 0.055f
-                        val radius = module * 0.38f
+                        val inset = module * 0.09f
+                        val radius = module * 0.42f
                         canvas.drawRoundRect(
                             RectF(left + inset, top + inset, right - inset, bottom - inset),
                             radius,
@@ -782,12 +828,13 @@ private fun createQrBitmap(
                         )
                     }
                     moduleStyle == QrModuleStyle.DOTS ->
-                        canvas.drawCircle(left + module / 2f, top + module / 2f, module * 0.36f, paint)
+                        canvas.drawCircle(left + module / 2f, top + module / 2f, module * 0.40f, paint)
                 }
             }
         }
         if (addLogo) {
-            val logo = BitmapFactory.decodeResource(context.resources, R.drawable.qrcraft_app_icon)
+            val logo = customLogoFile?.takeIf { it.exists() }?.let(BitmapFactory::decodeFile)
+                ?: BitmapFactory.decodeResource(context.resources, R.drawable.qrcraft_qr_logo)
                 ?: error("QRCraft logo asset could not be loaded.")
             val boxSize = size * 0.19f
             val center = size / 2f
@@ -798,7 +845,16 @@ private fun createQrBitmap(
             }
             canvas.drawRoundRect(box, boxSize * 0.16f, boxSize * 0.16f, platePaint)
             val inset = boxSize * 0.10f
-            val destination = RectF(box.left + inset, box.top + inset, box.right - inset, box.bottom - inset)
+            val available = RectF(box.left + inset, box.top + inset, box.right - inset, box.bottom - inset)
+            val scale = minOf(available.width() / logo.width, available.height() / logo.height)
+            val logoWidth = logo.width * scale
+            val logoHeight = logo.height * scale
+            val destination = RectF(
+                available.centerX() - logoWidth / 2f,
+                available.centerY() - logoHeight / 2f,
+                available.centerX() + logoWidth / 2f,
+                available.centerY() + logoHeight / 2f
+            )
             canvas.drawBitmap(logo, null, destination, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
             logo.recycle()
         }
