@@ -41,8 +41,8 @@ class QrGenerationTest {
     @Test
     fun wifiPayloadIncludesNetworkAndPassword() {
         assertEquals(
-            "WIFI:T:WPA;S:Home;P:secret;;",
-            buildQrPayload(QrInput(QrType.WIFI, wifiName = "Home", wifiPassword = "secret"))
+            "WIFI:T:WPA;S:Home;P:secret123;;",
+            buildQrPayload(QrInput(QrType.WIFI, wifiName = "Home", wifiPassword = "secret123"))
         )
     }
 
@@ -56,10 +56,10 @@ class QrGenerationTest {
 
     @Test
     fun contactPayloadContainsVCardFields() {
-        val payload = buildQrPayload(QrInput(QrType.CONTACT, contactName = "Aman Verma", contactPhone = "12345", contactEmail = "a@example.com"))
+        val payload = buildQrPayload(QrInput(QrType.CONTACT, contactName = "Aman Verma", contactPhone = "+1 234 567 8901", contactEmail = "a@example.com"))
         assertTrue(payload!!.contains("BEGIN:VCARD"))
         assertTrue(payload.contains("FN:Aman Verma"))
-        assertTrue(payload.contains("TEL;TYPE=CELL:12345"))
+        assertTrue(payload.contains("TEL;TYPE=CELL:+1 234 567 8901"))
         assertTrue(payload.contains("EMAIL:a@example.com"))
         assertTrue(payload.endsWith("END:VCARD"))
     }
@@ -93,6 +93,41 @@ class QrGenerationTest {
             "https://example.com/path?q=hello",
             buildQrPayload(QrInput(QrType.URL, text = "example.com/path?q=hello"))
         )
+    }
+
+    @Test
+    fun textRejectsBlankAndOversizedContent() {
+        assertTrue(validateQrInput(QrInput(QrType.TEXT, text = "   ")).containsKey("text"))
+        assertTrue(validateQrInput(QrInput(QrType.TEXT, text = "x".repeat(2001))).containsKey("text"))
+    }
+
+    @Test
+    fun wifiRejectsMissingSsidAndWeakWpaPassword() {
+        assertTrue(validateQrInput(QrInput(QrType.WIFI, wifiName = "Home", wifiPassword = "short")).containsKey("wifiPassword"))
+        assertTrue(validateQrInput(QrInput(QrType.WIFI, wifiName = "", wifiPassword = "password123")).containsKey("wifiName"))
+    }
+
+    @Test
+    fun wifiAcceptsValidWpaAndOpenNetworks() {
+        assertTrue(validateQrInput(QrInput(QrType.WIFI, wifiName = "Home", wifiPassword = "securepass8")).isEmpty())
+        assertTrue(validateQrInput(QrInput(QrType.WIFI, wifiName = "Guest", wifiSecurity = "nopass")).isEmpty())
+    }
+
+    @Test
+    fun wifiRejectsSsidLongerThanThirtyTwoUtf8Bytes() {
+        assertTrue(validateQrInput(QrInput(QrType.WIFI, wifiName = "a".repeat(33), wifiPassword = "securepass8")).containsKey("wifiName"))
+    }
+
+    @Test
+    fun contactRejectsInvalidPhoneAndEmail() {
+        assertTrue(validateQrInput(QrInput(QrType.CONTACT, contactName = "Aman", contactPhone = "123")).containsKey("contactPhone"))
+        assertTrue(validateQrInput(QrInput(QrType.CONTACT, contactName = "Aman", contactEmail = "not-an-email")).containsKey("contactEmail"))
+    }
+
+    @Test
+    fun contactAcceptsValidPhoneOrEmail() {
+        assertTrue(validateQrInput(QrInput(QrType.CONTACT, contactName = "Aman", contactPhone = "+91 98765 43210")).isEmpty())
+        assertTrue(validateQrInput(QrInput(QrType.CONTACT, contactName = "Aman", contactEmail = "aman@example.com")).isEmpty())
     }
 
 }
