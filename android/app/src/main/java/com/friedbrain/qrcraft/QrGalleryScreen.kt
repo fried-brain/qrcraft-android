@@ -26,6 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -65,7 +66,7 @@ fun QrGalleryScreen(
         )
         if (entries.isEmpty()) {
             QrGlassPanel(modifier = Modifier.fillMaxWidth()) {
-                Text("▦", color = QrGlassTheme.violet, fontSize = 36.sp)
+                Text("▦", color = QrGlassTheme.accent, fontSize = 36.sp)
                 Text("Your gallery is waiting", color = QrGlassTheme.text, fontSize = 20.sp)
                 Text("Generate a QR code and choose Save to Gallery. Your designs never leave this device.", color = QrGlassTheme.muted, fontSize = 13.sp)
             }
@@ -95,12 +96,12 @@ fun QrGalleryScreen(
                                 )
                             } else {
                                 QrGlassPanel(modifier = Modifier.size(88.dp)) {
-                                    Text("QR", color = QrGlassTheme.violet, fontSize = 24.sp)
+                                    Text("QR", color = QrGlassTheme.accent, fontSize = 24.sp)
                                 }
                             }
                             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(entry.title, color = QrGlassTheme.text, fontSize = 17.sp)
-                                Text(entry.type.label, color = QrGlassTheme.violet, fontSize = 12.sp)
+                                Text(entry.type.label, color = QrGlassTheme.accent, fontSize = 12.sp)
                                 Text(
                                     DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(entry.createdAt)),
                                     color = QrGlassTheme.muted,
@@ -116,7 +117,7 @@ fun QrGalleryScreen(
                                 shape = RoundedCornerShape(12.dp)
                             ) { Text("Open") }
                             TextButton(onClick = { renameTarget = entry; renameText = entry.title }) { Text("Rename") }
-                            TextButton(onClick = { deleteTarget = entry }) { Text("Delete", color = QrGlassTheme.magenta) }
+                            TextButton(onClick = { deleteTarget = entry }) { Text("Delete", color = Color(0xFFCE4B56)) }
                         }
                     }
                 }
@@ -156,7 +157,7 @@ fun QrGalleryScreen(
                 TextButton(onClick = {
                     onDelete(entry.id)
                     deleteTarget = null
-                }) { Text("Delete", color = QrGlassTheme.magenta) }
+                }) { Text("Delete", color = Color(0xFFCE4B56)) }
             },
             dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text("Cancel") } }
         )
