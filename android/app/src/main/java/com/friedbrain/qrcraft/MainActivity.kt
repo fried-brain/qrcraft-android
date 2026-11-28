@@ -28,6 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -146,7 +147,7 @@ private fun QRCraftApp() {
                                 OutlinedTextField(
                                     value = wifiPassword, onValueChange = { wifiPassword = it },
                                     modifier = Modifier.fillMaxWidth(), singleLine = true,
-                                    label = { Text("Wi-Fi password") }, shape = RoundedCornerShape(14.dp)
+                                    label = { Text("Wi-Fi password") }, visualTransformation = PasswordVisualTransformation(), shape = RoundedCornerShape(14.dp)
                                 )
                                 Text("SECURITY", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
