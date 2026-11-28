@@ -22,4 +22,18 @@ class QrScanResultTest {
         assertFalse(isScannedWebUrl("namaste"))
         assertFalse(isScannedWebUrl("mailto:test@example.com"))
     }
+
+    @Test
+    fun historyMovesNewestToTopAndRemovesDuplicates() {
+        assertEquals(
+            listOf("new", "older"),
+            appendScanHistory(listOf("older", "new"), "new")
+        )
+    }
+
+    @Test
+    fun historyIsLimitedToTwentyItems() {
+        val previous = (1..25).map { "item-$it" }
+        assertEquals(20, appendScanHistory(previous, "new").size)
+    }
 }
