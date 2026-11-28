@@ -291,7 +291,7 @@ private fun QRCraftApp() {
                     Image(
                         painter = painterResource(R.drawable.qrcraft_brand_logo),
                         contentDescription = "QRCraft brand logo",
-                        modifier = Modifier.size(76.dp),
+                        modifier = Modifier.size(48.dp),
                         contentScale = ContentScale.Fit
                     )
                     Spacer(Modifier.weight(1f))
