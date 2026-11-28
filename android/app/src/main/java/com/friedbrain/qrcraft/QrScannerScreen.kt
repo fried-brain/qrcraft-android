@@ -19,11 +19,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -70,6 +73,7 @@ fun QrScannerScreen(
     var permissionDenied by remember { mutableStateOf(false) }
     var scannedValue by remember { mutableStateOf<String?>(null) }
     var torchEnabled by remember { mutableStateOf(false) }
+    var cameraError by remember { mutableStateOf("") }
     var camera by remember { mutableStateOf<Camera?>(null) }
     var cameraProvider by remember { mutableStateOf<ProcessCameraProvider?>(null) }
     val barcodeScanner = remember {
@@ -100,7 +104,7 @@ fun QrScannerScreen(
 
     QrGlassBackdrop(modifier = Modifier.fillMaxSize()) {
         Column(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 14.dp),
+            modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 22.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Row(
@@ -126,6 +130,7 @@ fun QrScannerScreen(
                 val previewView = remember {
                     PreviewView(context).apply {
                         scaleType = PreviewView.ScaleType.FILL_CENTER
+                        setBackgroundColor(android.graphics.Color.BLACK)
                         implementationMode = PreviewView.ImplementationMode.COMPATIBLE
                     }
                 }
@@ -140,6 +145,22 @@ fun QrScannerScreen(
                         factory = { previewView },
                         modifier = Modifier.fillMaxSize()
                     )
+                    if (camera == null && cameraError.isBlank()) {
+                        Text(
+                            "Starting camera preview…",
+                            modifier = Modifier.align(Alignment.Center).clip(RoundedCornerShape(16.dp)).background(Color(0x99000000)).padding(horizontal = 16.dp, vertical = 10.dp),
+                            color = Color.White,
+                            fontSize = 13.sp
+                        )
+                    }
+                    if (cameraError.isNotBlank()) {
+                        Text(
+                            cameraError,
+                            modifier = Modifier.align(Alignment.Center).clip(RoundedCornerShape(16.dp)).background(Color(0xCC000000)).padding(16.dp),
+                            color = Color.White,
+                            fontSize = 13.sp
+                        )
+                    }
                     Box(
                         modifier = Modifier
                             .align(Alignment.Center)
@@ -159,6 +180,7 @@ fun QrScannerScreen(
                     )
                 }
                 LaunchedEffect(previewView, lifecycleOwner) {
+                    cameraError = ""
                     val providerFuture = ProcessCameraProvider.getInstance(context)
                     providerFuture.addListener({
                         val provider = providerFuture.get()
@@ -194,8 +216,8 @@ fun QrScannerScreen(
                                 preview,
                                 analysis
                             )
-                        } catch (_: Exception) {
-                            // Camera binding errors leave the guidance visible so the user can retry by reopening the scanner.
+                        } catch (error: Exception) {
+                            cameraError = error.message ?: "Camera could not start. Close the scanner and try again."
                         }
                     }, ContextCompat.getMainExecutor(context))
                 }
