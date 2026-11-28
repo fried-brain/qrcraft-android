@@ -196,3 +196,34 @@ class QrGalleryRepository(
         }
     }
 }
+
+/** Filters by title, QR type or stored payload using case-insensitive matching. */
+fun filterQrGalleryEntries(entries: List<QrGalleryEntry>, query: String): List<QrGalleryEntry> {
+    val needle = query.trim()
+    if (needle.isEmpty()) return entries
+    return entries.filter {
+        it.title.contains(needle, ignoreCase = true) ||
+            it.type.label.contains(needle, ignoreCase = true) ||
+            it.payload.contains(needle, ignoreCase = true)
+    }
+}
+
+/** Reads the password back from an explicitly saved WIFI: payload without storing a separate password field. */
+fun extractWifiPasswordFromPayload(payload: String): String {
+    if (!payload.startsWith("WIFI:", ignoreCase = true)) return ""
+    val value = payload.substringAfter("P:", "").substringBefore(";")
+    val result = StringBuilder()
+    var escaped = false
+    value.forEach { char ->
+        if (escaped) {
+            result.append(char)
+            escaped = false
+        } else if (char == '\\\\') {
+            escaped = true
+        } else {
+            result.append(char)
+        }
+    }
+    if (escaped) result.append('\\\\')
+    return result.toString()
+}
