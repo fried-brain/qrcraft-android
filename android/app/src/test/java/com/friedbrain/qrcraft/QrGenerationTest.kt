@@ -130,4 +130,19 @@ class QrGenerationTest {
         assertTrue(validateQrInput(QrInput(QrType.CONTACT, contactName = "Aman", contactEmail = "aman@example.com")).isEmpty())
     }
 
+    @Test
+    fun everyBrandPaletteHasStrongQrContrast() {
+        qrColorPresets.forEach { preset ->
+            assertTrue(preset.name, isHighContrastQrPalette(preset))
+        }
+    }
+
+    @Test
+    fun allQrModuleStylesAreAvailable() {
+        assertEquals(
+            setOf("Square", "Rounded", "Dots"),
+            QrModuleStyle.entries.map { it.label }.toSet()
+        )
+    }
+
 }
