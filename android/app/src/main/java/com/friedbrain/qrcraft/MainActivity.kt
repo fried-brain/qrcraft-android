@@ -523,7 +523,7 @@ private fun QRCraftApp() {
                                 },
                                 enabled = qrBitmap != null,
                                 modifier = Modifier.weight(1f),
-                                colors = ButtonDefaults.buttonColors(containerColor = surfaceRaisedColor(), contentColor = QrGlassTheme.text),
+                                colors = ButtonDefaults.buttonColors(containerColor = QrGlassTheme.surfaceRaised, contentColor = QrGlassTheme.text),
                                 shape = RoundedCornerShape(12.dp)
                             ) { Text("Share") }
                         }
