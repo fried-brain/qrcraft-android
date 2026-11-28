@@ -31,24 +31,28 @@ fun QrHomeScreen(
     onOpenRecent: (QrGalleryEntry) -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
             Image(
                 painter = painterResource(R.drawable.qrcraft_brand_logo),
-                contentDescription = "QRCraft",
-                modifier = Modifier.size(84.dp).shadow(10.dp, RoundedCornerShape(20.dp)).clip(RoundedCornerShape(20.dp))
+                contentDescription = "QRCraft logo",
+                modifier = Modifier.size(54.dp).shadow(8.dp, RoundedCornerShape(15.dp)).clip(RoundedCornerShape(15.dp))
             )
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Your QR universe.", color = QrGlassTheme.text, fontSize = 30.sp)
-            Text("Create something worth sharing.", color = QrGlassTheme.muted, fontSize = 15.sp)
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("QRCraft", color = QrGlassTheme.text, fontSize = 25.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                Text("YOUR QR STUDIO", color = QrGlassTheme.muted, fontSize = 10.sp, letterSpacing = 2.sp)
+            }
         }
         QrGlassPanel(modifier = Modifier.fillMaxWidth()) {
             Text("CREATE SOMETHING", color = QrGlassTheme.accent, fontSize = 11.sp)
-            Text("Turn links, notes, Wi-Fi and contacts into beautiful QR codes.", color = QrGlassTheme.text, fontSize = 16.sp)
-            QrBrandButton(text = "Create a QR code", onClick = onCreate, modifier = Modifier.fillMaxWidth())
+            Text("Turn links, notes, Wi-Fi and contacts into beautiful QR codes.", color = QrGlassTheme.text, fontSize = 16.sp, lineHeight = 23.sp)
+            QrBrandButton(text = "Create a QR code", onClick = onCreate, modifier = Modifier.fillMaxWidth().height(54.dp))
             Button(
                 onClick = onScan,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().height(50.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = QrGlassTheme.surfaceRaised, contentColor = QrGlassTheme.text),
                 shape = RoundedCornerShape(16.dp)
             ) { Text("Scan a QR code") }
