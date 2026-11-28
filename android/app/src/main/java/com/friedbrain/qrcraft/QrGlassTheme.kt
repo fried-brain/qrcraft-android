@@ -165,65 +165,63 @@ fun QrBottomNavigation(
         animationSpec = spring(dampingRatio = 0.68f, stiffness = 260f),
         label = "bottom-navigation-indicator"
     )
-    Surface(
+
+    // Keep the navigation floating over the screen content. Only the active
+    // destination gets a coloured pill; the bar itself has no panel, border,
+    // shadow or opaque background.
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 26.dp, vertical = 10.dp)
-            .border(1.dp, Color(0xE6FFFFFF), CircleShape),
-        color = Color(0xDFFFFFFF),
-        shape = CircleShape,
-        shadowElevation = 18.dp,
-        tonalElevation = 0.dp
+            .padding(horizontal = 34.dp, vertical = 2.dp)
     ) {
-        BoxWithConstraints(modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)) {
-            val itemWidth = maxWidth / QrDestination.entries.size
-            Box(
-                modifier = Modifier
-                    .offset(x = itemWidth * animatedIndex)
-                    .width(itemWidth)
-                    .height(74.dp)
-                    .background(QrGlassTheme.accent, CircleShape)
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                QrDestination.entries.forEach { destination ->
-                    val active = selected == destination
-                    val iconColor by androidx.compose.animation.animateColorAsState(
-                        targetValue = if (active) Color.White else QrGlassTheme.text,
-                        animationSpec = spring(dampingRatio = 0.78f, stiffness = 420f),
-                        label = "navigation-icon-color"
+        val itemWidth = maxWidth / QrDestination.entries.size
+        Box(
+            modifier = Modifier
+                .offset(x = itemWidth * animatedIndex)
+                .width(itemWidth)
+                .height(62.dp)
+                .background(QrGlassTheme.accent, CircleShape)
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            QrDestination.entries.forEach { destination ->
+                val active = selected == destination
+                val iconColor by androidx.compose.animation.animateColorAsState(
+                    targetValue = if (active) Color.White else QrGlassTheme.text,
+                    animationSpec = spring(dampingRatio = 0.78f, stiffness = 420f),
+                    label = "navigation-icon-color"
+                )
+                val labelColor by androidx.compose.animation.animateColorAsState(
+                    targetValue = if (active) Color.White else QrGlassTheme.muted,
+                    animationSpec = tween(300, easing = FastOutSlowInEasing),
+                    label = "navigation-label-color"
+                )
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(62.dp)
+                        .clip(CircleShape)
+                        .clickable { onSelect(destination) }
+                        .semantics { contentDescription = destination.label }
+                        .padding(vertical = 5.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(1.dp)
+                ) {
+                    Text(
+                        destination.symbol,
+                        color = iconColor,
+                        fontSize = 23.sp,
+                        fontWeight = FontWeight.Medium
                     )
-                    val labelColor by androidx.compose.animation.animateColorAsState(
-                        targetValue = if (active) Color.White else QrGlassTheme.muted,
-                        animationSpec = tween(300, easing = FastOutSlowInEasing),
-                        label = "navigation-label-color"
+                    Text(
+                        destination.label,
+                        color = labelColor,
+                        fontSize = 9.sp,
+                        lineHeight = 10.sp
                     )
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(CircleShape)
-                            .clickable { onSelect(destination) }
-                            .semantics { contentDescription = destination.label }
-                            .padding(vertical = 7.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(1.dp)
-                    ) {
-                        Text(
-                            destination.symbol,
-                            color = iconColor,
-                            fontSize = 24.sp,
-                            fontWeight = FontWeight.Medium
-                        )
-                        Text(
-                            destination.label,
-                            color = labelColor,
-                            fontSize = 9.sp,
-                            lineHeight = 10.sp
-                        )
-                    }
                 }
             }
         }
