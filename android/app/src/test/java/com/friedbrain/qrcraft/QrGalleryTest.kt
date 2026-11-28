@@ -1,0 +1,113 @@
+package com.friedbrain.qrcraft
+
+import java.io.File
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.json.JSONArray
+
+class QrGalleryTest {
+    @get:Rule val temporaryFolder = TemporaryFolder()
+
+    private class MemoryMetadataStore(var value: String = "[]") : QrGalleryMetadataStore {
+        override fun read(): String = value
+        override fun write(value: String) { this.value = value }
+    }
+
+    private fun entry(type: QrType = QrType.TEXT) = QrGalleryEntry(
+        id = "draft",
+        title = "  My QR  ",
+        type = type,
+        payload = if (type == QrType.WIFI) "WIFI:T:WPA;S:Home;P:secret123;;" else "Hello",
+        text = if (type == QrType.TEXT) "Hello" else "",
+        wifiName = if (type == QrType.WIFI) "Home" else "",
+        paletteIndex = 0,
+        moduleStyle = QrModuleStyle.SQUARE,
+        exportSize = 1024,
+        includeLogo = false,
+        imageFileName = "draft.png",
+        createdAt = 1L,
+        updatedAt = 1L
+    )
+
+    @Test fun metadataRoundTripsAllNonSecretDesignSettings() {
+        val original = entry().copy(
+            title = "Poster",
+            paletteIndex = 2,
+            moduleStyle = QrModuleStyle.ROUNDED,
+            exportSize = 1600,
+            includeLogo = true,
+            imageFileName = "qr-12345678-1234-1234-1234-123456789abc.png"
+        )
+        val decoded = QrGalleryRepository.decodeEntries(QrGalleryRepository.encodeEntries(listOf(original)))
+        assertEquals(listOf(original), decoded)
+    }
+
+    @Test fun malformedMetadataAndMalformedRowsAreIgnored() {
+        assertTrue(QrGalleryRepository.decodeEntries("not json").isEmpty())
+        val mixed = JSONArray().put("bad row").put(org.json.JSONObject().put("id", "incomplete"))
+        assertTrue(QrGalleryRepository.decodeEntries(mixed.toString()).isEmpty())
+    }
+
+    @Test fun saveWritesPngAndMetadataAndTrimsTitle() {
+        val directory = temporaryFolder.newFolder("gallery")
+        val store = MemoryMetadataStore()
+        val repository = QrGalleryRepository(directory, store)
+        val saved = repository.save(entry(), byteArrayOf(1, 2, 3))
+        assertEquals("My QR", saved.title)
+        assertTrue(File(directory, saved.imageFileName).exists())
+        assertArrayEquals(byteArrayOf(1, 2, 3), repository.loadPng(saved))
+        assertEquals(saved, repository.list().single())
+    }
+
+    @Test fun wifiSaveRequiresExplicitConfirmationAndDoesNotStorePasswordField() {
+        val store = MemoryMetadataStore()
+        val repository = QrGalleryRepository(temporaryFolder.newFolder("wifi"), store)
+        try {
+            repository.save(entry(QrType.WIFI), byteArrayOf(1, 2, 3))
+            fail("Wi-Fi QR save must require confirmation")
+        } catch (_: IllegalArgumentException) { }
+        val saved = repository.save(entry(QrType.WIFI), byteArrayOf(1, 2, 3), confirmSensitiveWifi = true)
+        val json = org.json.JSONObject(store.value).getJSONObject(0)
+        assertFalse(json.has("wifiPassword"))
+        assertTrue(saved.payload.contains("secret123"))
+    }
+
+    @Test fun renameValidatesTitleAndUpdatesEntry() {
+        val repository = QrGalleryRepository(temporaryFolder.newFolder("rename"), MemoryMetadataStore())
+        val saved = repository.save(entry(), byteArrayOf(1))
+        assertEquals("Renamed", repository.rename(saved.id, " Renamed ")?.title)
+        try {
+            repository.rename(saved.id, "   ")
+            fail("Blank title must be rejected")
+        } catch (_: IllegalArgumentException) { }
+    }
+
+    @Test fun deleteRemovesMetadataAndImage() {
+        val directory = temporaryFolder.newFolder("delete")
+        val repository = QrGalleryRepository(directory, MemoryMetadataStore())
+        val saved = repository.save(entry(), byteArrayOf(1))
+        assertTrue(repository.delete(saved.id))
+        assertTrue(repository.list().isEmpty())
+        assertFalse(File(directory, saved.imageFileName).exists())
+        assertFalse(repository.delete(saved.id))
+    }
+
+    @Test fun missingAndUnsafeImageFilesReturnNull() {
+        val repository = QrGalleryRepository(temporaryFolder.newFolder("missing"), MemoryMetadataStore())
+        val saved = entry().copy(imageFileName = "../outside.png")
+        assertNull(repository.loadPng(saved))
+        assertNull(repository.loadPng(entry()))
+    }
+
+    @Test fun blankOrOversizedTitlesAreRejected() {
+        val repository = QrGalleryRepository(temporaryFolder.newFolder("titles"), MemoryMetadataStore())
+        listOf(" ", "x".repeat(41)).forEach { title ->
+            try {
+                repository.save(entry().copy(title = title), byteArrayOf(1))
+                fail("Invalid title should be rejected")
+            } catch (_: IllegalArgumentException) { }
+        }
+    }
+}
