@@ -427,7 +427,7 @@ private fun QRCraftApp() {
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("100% on-device generation", color = Muted, fontSize = 11.sp)
-                    Text("QRCraft • v0.4", color = Muted, fontSize = 11.sp)
+                    Text("QRCraft • v0.5", color = Muted, fontSize = 11.sp)
                 }
                 Spacer(Modifier.height(8.dp))
             }
