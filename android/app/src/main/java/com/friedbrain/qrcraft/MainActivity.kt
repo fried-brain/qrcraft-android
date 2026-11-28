@@ -23,6 +23,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -59,9 +60,16 @@ private val Muted = Color(0xFFA5A9BC)
 
 @Composable
 private fun QRCraftApp() {
-    var input by remember { mutableStateOf("") }
+    var selectedType by remember { mutableStateOf(QrType.URL) }
+    var text by remember { mutableStateOf("") }
+    var wifiName by remember { mutableStateOf("") }
+    var wifiPassword by remember { mutableStateOf("") }
+    var wifiSecurity by remember { mutableStateOf("WPA") }
+    var contactName by remember { mutableStateOf("") }
+    var contactPhone by remember { mutableStateOf("") }
+    var contactEmail by remember { mutableStateOf("") }
     var qrBitmap by remember { mutableStateOf<Bitmap?>(null) }
-    var message by remember { mutableStateOf("Your QR code will appear here.") }
+    var message by remember { mutableStateOf("Choose a QR type and enter its details.") }
 
     MaterialTheme(colorScheme = darkColorScheme(
         primary = Violet,
@@ -90,29 +98,112 @@ private fun QRCraftApp() {
 
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("Create a QR code", fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                    Text("Fast, private and works offline.", color = Muted, fontSize = 14.sp)
+                    Text("Four formats. Private, fast and offline.", color = Muted, fontSize = 14.sp)
                 }
 
                 Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(22.dp)) {
                     Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("QR TYPE", color = Violet, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            QrType.entries.take(2).forEach { type ->
+                                FilterChip(
+                                    selected = selectedType == type,
+                                    onClick = { selectedType = type; qrBitmap = null; message = "Enter the details, then generate." },
+                                    label = { Text(type.label) }
+                                )
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            QrType.entries.drop(2).forEach { type ->
+                                FilterChip(
+                                    selected = selectedType == type,
+                                    onClick = { selectedType = type; qrBitmap = null; message = "Enter the details, then generate." },
+                                    label = { Text(type.label) }
+                                )
+                            }
+                        }
+
                         Text("CONTENT", color = Violet, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-                        OutlinedTextField(
-                            value = input,
-                            onValueChange = { input = it; message = "Ready when you are." },
-                            modifier = Modifier.fillMaxWidth(),
-                            minLines = 3,
-                            placeholder = { Text("Enter a website, message or any text…", color = Muted) },
-                            shape = RoundedCornerShape(14.dp)
-                        )
+                        when (selectedType) {
+                            QrType.URL -> OutlinedTextField(
+                                value = text, onValueChange = { text = it },
+                                modifier = Modifier.fillMaxWidth(), singleLine = true,
+                                placeholder = { Text("example.com") }, label = { Text("Website address") },
+                                shape = RoundedCornerShape(14.dp)
+                            )
+                            QrType.TEXT -> OutlinedTextField(
+                                value = text, onValueChange = { text = it },
+                                modifier = Modifier.fillMaxWidth(), minLines = 3,
+                                placeholder = { Text("Write your message…") }, label = { Text("Text") },
+                                shape = RoundedCornerShape(14.dp)
+                            )
+                            QrType.WIFI -> {
+                                OutlinedTextField(
+                                    value = wifiName, onValueChange = { wifiName = it },
+                                    modifier = Modifier.fillMaxWidth(), singleLine = true,
+                                    label = { Text("Wi-Fi network name (SSID)") }, shape = RoundedCornerShape(14.dp)
+                                )
+                                OutlinedTextField(
+                                    value = wifiPassword, onValueChange = { wifiPassword = it },
+                                    modifier = Modifier.fillMaxWidth(), singleLine = true,
+                                    label = { Text("Wi-Fi password") }, shape = RoundedCornerShape(14.dp)
+                                )
+                                Text("SECURITY", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    listOf("WPA", "WEP", "nopass").forEach { security ->
+                                        FilterChip(
+                                            selected = wifiSecurity == security,
+                                            onClick = { wifiSecurity = security },
+                                            label = { Text(if (security == "nopass") "Open" else security) }
+                                        )
+                                    }
+                                }
+                            }
+                            QrType.CONTACT -> {
+                                OutlinedTextField(
+                                    value = contactName, onValueChange = { contactName = it },
+                                    modifier = Modifier.fillMaxWidth(), singleLine = true,
+                                    label = { Text("Full name") }, shape = RoundedCornerShape(14.dp)
+                                )
+                                OutlinedTextField(
+                                    value = contactPhone, onValueChange = { contactPhone = it },
+                                    modifier = Modifier.fillMaxWidth(), singleLine = true,
+                                    label = { Text("Phone number") }, shape = RoundedCornerShape(14.dp)
+                                )
+                                OutlinedTextField(
+                                    value = contactEmail, onValueChange = { contactEmail = it },
+                                    modifier = Modifier.fillMaxWidth(), singleLine = true,
+                                    label = { Text("Email address") }, shape = RoundedCornerShape(14.dp)
+                                )
+                                Text("Enter a name and at least a phone number or email.", color = Muted, fontSize = 12.sp)
+                            }
+                        }
+
                         Button(
                             onClick = {
-                                val result = createQrBitmap(input.trim())
-                                if (result != null) {
-                                    qrBitmap = result
-                                    message = "QR code generated on this device."
-                                } else {
+                                val payload = buildQrPayload(
+                                    QrInput(
+                                        type = selectedType,
+                                        text = text,
+                                        wifiName = wifiName,
+                                        wifiPassword = wifiPassword,
+                                        wifiSecurity = wifiSecurity,
+                                        contactName = contactName,
+                                        contactPhone = contactPhone,
+                                        contactEmail = contactEmail
+                                    )
+                                )
+                                if (payload == null) {
                                     qrBitmap = null
-                                    message = if (input.isBlank()) "Enter some content first." else "Couldn't generate this QR code."
+                                    message = when (selectedType) {
+                                        QrType.URL, QrType.TEXT -> "Enter some content first."
+                                        QrType.WIFI -> "Enter your Wi-Fi network name."
+                                        QrType.CONTACT -> "Enter a name and phone or email."
+                                    }
+                                } else {
+                                    val result = createQrBitmap(payload)
+                                    qrBitmap = result
+                                    message = if (result != null) "Your ${selectedType.label} QR code is ready." else "Couldn't generate this QR code."
                                 }
                             },
                             modifier = Modifier.fillMaxWidth().height(52.dp),
@@ -151,7 +242,7 @@ private fun QRCraftApp() {
 
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("100% on-device generation", color = Muted, fontSize = 11.sp)
-                    Text("QRCraft • v1.0", color = Muted, fontSize = 11.sp)
+                    Text("QRCraft • v0.2", color = Muted, fontSize = 11.sp)
                 }
                 Spacer(Modifier.height(8.dp))
             }
