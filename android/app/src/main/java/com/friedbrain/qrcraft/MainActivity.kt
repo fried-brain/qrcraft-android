@@ -287,15 +287,30 @@ private fun QRCraftApp() {
                                 modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp),
                                 verticalArrangement = Arrangement.spacedBy(18.dp)
                             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     Image(
                         painter = painterResource(R.drawable.qrcraft_brand_logo),
                         contentDescription = "QRCraft brand logo",
-                        modifier = Modifier.size(48.dp),
+                        modifier = Modifier.size(40.dp),
                         contentScale = ContentScale.Fit
                     )
+                    Text(
+                        "QRCraft",
+                        color = QrGlassTheme.text,
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.5).sp
+                    )
                     Spacer(Modifier.weight(1f))
-                    Button(onClick = { showScanner = true }, colors = ButtonDefaults.buttonColors(containerColor = Violet, contentColor = Color.White)) { Text("Scan QR") }
+                    Button(
+                        onClick = { showScanner = true },
+                        colors = ButtonDefaults.buttonColors(containerColor = Violet, contentColor = Color.White),
+                        shape = RoundedCornerShape(18.dp)
+                    ) { Text("Scan QR", fontWeight = FontWeight.SemiBold) }
                 }
 
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -405,50 +420,6 @@ private fun QRCraftApp() {
                             }
                         }
 
-                        Button(
-                            onClick = {
-                                val payload = buildQrPayload(
-                                    QrInput(
-                                        type = selectedType,
-                                        text = text,
-                                        wifiName = wifiName,
-                                        wifiPassword = wifiPassword,
-                                        wifiSecurity = wifiSecurity,
-                                        contactName = contactName,
-                                        contactPhone = contactPhone,
-                                        contactEmail = contactEmail
-                                    )
-                                )
-                                if (payload == null) {
-                                    qrBitmap = null
-                                    generatedPayload = null
-                                    message = fieldErrors.values.firstOrNull() ?: "Please check the entered details."
-                                } else {
-                                    val palette = qrColorPresets[selectedPaletteIndex]
-                                    val result = createQrBitmap(
-                                        content = payload,
-                                        foregroundColor = palette.foreground,
-                                        backgroundColor = palette.background,
-                                        moduleStyle = selectedModuleStyle,
-                                        size = exportSize,
-                                        addLogo = includeLogo,
-                                        context = context
-                                    )
-                                    qrBitmap = result
-                                    generatedPayload = if (result != null) payload else null
-                                    message = if (result != null) "Your ${selectedType.label} QR code is ready." else "Couldn't generate this QR code."
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth().height(52.dp).background(QrGlassTheme.brandGradient, RoundedCornerShape(14.dp)),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Color.White)
-                        ) {
-                            Text("Generate QR code", fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
-
-
                 Card(modifier = Modifier.fillMaxWidth().border(1.dp, QrGlassTheme.border, RoundedCornerShape(22.dp)), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(22.dp)) {
                     Column(modifier = Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("CUSTOMIZE QR", color = Violet, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
@@ -507,6 +478,51 @@ private fun QRCraftApp() {
                         Text("Generate again to apply customization. Keep the QR on a light background for reliable scanning.", color = Muted, fontSize = 11.sp)
                     }
                 }
+
+                        Button(
+                            onClick = {
+                                val payload = buildQrPayload(
+                                    QrInput(
+                                        type = selectedType,
+                                        text = text,
+                                        wifiName = wifiName,
+                                        wifiPassword = wifiPassword,
+                                        wifiSecurity = wifiSecurity,
+                                        contactName = contactName,
+                                        contactPhone = contactPhone,
+                                        contactEmail = contactEmail
+                                    )
+                                )
+                                if (payload == null) {
+                                    qrBitmap = null
+                                    generatedPayload = null
+                                    message = fieldErrors.values.firstOrNull() ?: "Please check the entered details."
+                                } else {
+                                    val palette = qrColorPresets[selectedPaletteIndex]
+                                    val result = createQrBitmap(
+                                        content = payload,
+                                        foregroundColor = palette.foreground,
+                                        backgroundColor = palette.background,
+                                        moduleStyle = selectedModuleStyle,
+                                        size = exportSize,
+                                        addLogo = includeLogo,
+                                        context = context
+                                    )
+                                    qrBitmap = result
+                                    generatedPayload = if (result != null) payload else null
+                                    message = if (result != null) "Your ${selectedType.label} QR code is ready." else "Couldn't generate this QR code."
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth().height(52.dp).background(QrGlassTheme.brandGradient, RoundedCornerShape(14.dp)),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Color.White)
+                        ) {
+                            Text("Generate QR code", fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+
+
 
                 Card(
                     modifier = Modifier.fillMaxWidth().border(1.dp, QrGlassTheme.border, RoundedCornerShape(22.dp)),
