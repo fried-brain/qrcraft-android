@@ -2,6 +2,8 @@ package com.friedbrain.qrcraft
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -33,7 +35,7 @@ fun QrHomeScreen(
             Image(
                 painter = painterResource(R.drawable.qrcraft_brand_logo),
                 contentDescription = "QRCraft",
-                modifier = Modifier.size(112.dp)
+                modifier = Modifier.size(84.dp).shadow(10.dp, RoundedCornerShape(20.dp)).clip(RoundedCornerShape(20.dp))
             )
         }
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
