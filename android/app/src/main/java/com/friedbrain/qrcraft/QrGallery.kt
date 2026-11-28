@@ -30,6 +30,7 @@ data class QrGalleryEntry(
     val moduleStyle: QrModuleStyle,
     val exportSize: Int,
     val includeLogo: Boolean,
+    val logoFileName: String? = null,
     val imageFileName: String,
     val createdAt: Long,
     val updatedAt: Long
@@ -44,8 +45,12 @@ class SharedPreferencesQrGalleryMetadataStore(context: Context) : QrGalleryMetad
     private val preferences = context.getSharedPreferences("qrcraft_gallery", Context.MODE_PRIVATE)
     override fun read(): String = preferences.getString("entries", "[]") ?: "[]"
     override fun write(value: String) {
-        check(preferences.edit().putString("entries", value).commit()) {
-            "Could not save gallery metadata."
+        val previous = read()
+        if (!preferences.edit().putString("entries", value).commit()) {
+            // SharedPreferences may publish the new value in memory even when disk
+            // persistence fails. Roll back that logical value before surfacing error.
+            preferences.edit().putString("entries", previous).commit()
+            error("Could not save gallery metadata.")
         }
     }
 }
@@ -60,7 +65,8 @@ class QrGalleryRepository(
     fun save(
         entry: QrGalleryEntry,
         pngBytes: ByteArray,
-        confirmSensitiveWifi: Boolean = false
+        confirmSensitiveWifi: Boolean = false,
+        logoBytes: ByteArray? = null
     ): QrGalleryEntry {
         require(entry.title.trim().isNotEmpty()) { "Give this QR design a name." }
         require(entry.title.trim().length <= 40) { "Names must be 40 characters or fewer." }
@@ -75,11 +81,14 @@ class QrGalleryRepository(
         if (!directory.exists()) check(directory.mkdirs()) { "Could not create gallery storage." }
         val safeId = UUID.randomUUID().toString()
         val fileName = "qr-$safeId.png"
+        val logoFileName = logoBytes?.takeIf { it.isNotEmpty() }?.let { "qr-$safeId-logo.png" }
         val imageFile = File(directory, fileName)
+        val logoFile = logoFileName?.let { File(directory, it) }
         val saved = entry.copy(
             id = safeId,
             title = entry.title.trim(),
             imageFileName = fileName,
+            logoFileName = logoFileName,
             createdAt = System.currentTimeMillis(),
             updatedAt = System.currentTimeMillis()
         )
@@ -89,11 +98,19 @@ class QrGalleryRepository(
                 output.flush()
                 output.fd.sync()
             }
+            if (logoFile != null && logoBytes != null) {
+                FileOutputStream(logoFile).use { output ->
+                    output.write(logoBytes)
+                    output.flush()
+                    output.fd.sync()
+                }
+            }
             val entries = list() + saved
             metadataStore.write(encodeEntries(entries))
             return saved
         } catch (error: Exception) {
             imageFile.delete()
+            logoFile?.delete()
             throw error
         }
     }
@@ -112,10 +129,21 @@ class QrGalleryRepository(
     fun delete(id: String): Boolean {
         val entries = list()
         val target = entries.firstOrNull { it.id == id } ?: return false
-        metadataStore.write(encodeEntries(entries.filterNot { it.id == id }))
         val imageFile = File(directory, target.imageFileName)
-        check(!imageFile.exists() || imageFile.delete()) { "Design metadata was removed, but its PNG could not be deleted." }
+        check(!imageFile.exists() || imageFile.delete()) { "Could not delete the QR image. Try again." }
+        val logoFile = target.logoFileName?.let { File(directory, it) }
+        check(logoFile == null || !logoFile.exists() || logoFile.delete()) { "QR image deleted, but its logo could not be deleted. Try again." }
+        // Keep metadata until image cleanup succeeds. If metadata persistence fails,
+        // the now-missing PNG remains a retryable entry and the next delete can finish.
+        metadataStore.write(encodeEntries(entries.filterNot { it.id == id }))
         return true
+    }
+
+    fun loadLogo(entry: QrGalleryEntry): File? {
+        val name = entry.logoFileName ?: return null
+        if (!Regex("^qr-[a-f0-9-]{36}-logo\\.png$").matches(name)) return null
+        val file = File(directory, name)
+        return file.takeIf { it.isFile && it.parentFile?.canonicalFile == directory.canonicalFile }
     }
 
     fun loadPng(entry: QrGalleryEntry): ByteArray? {
@@ -129,13 +157,15 @@ class QrGalleryRepository(
     fun saveBitmap(
         entry: QrGalleryEntry,
         bitmap: Bitmap,
-        confirmSensitiveWifi: Boolean = false
+        confirmSensitiveWifi: Boolean = false,
+        logoFile: File? = null
     ): QrGalleryEntry {
         val bytes = java.io.ByteArrayOutputStream().use { output ->
             check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) { "Could not encode QR image." }
             output.toByteArray()
         }
-        return save(entry, bytes, confirmSensitiveWifi)
+        val logoBytes = logoFile?.takeIf { it.isFile }?.readBytes()
+        return save(entry, bytes, confirmSensitiveWifi, logoBytes)
     }
 
     companion object {
@@ -157,6 +187,7 @@ class QrGalleryRepository(
                     put("moduleStyle", entry.moduleStyle.name)
                     put("exportSize", entry.exportSize)
                     put("includeLogo", entry.includeLogo)
+                    put("logoFileName", entry.logoFileName)
                     put("imageFileName", entry.imageFileName)
                     put("createdAt", entry.createdAt)
                     put("updatedAt", entry.updatedAt)
@@ -186,6 +217,7 @@ class QrGalleryRepository(
                             moduleStyle = QrModuleStyle.valueOf(item.getString("moduleStyle")),
                             exportSize = item.getInt("exportSize"),
                             includeLogo = item.getBoolean("includeLogo"),
+                            logoFileName = item.optString("logoFileName").takeIf { it.isNotBlank() && it != "null" },
                             imageFileName = item.getString("imageFileName"),
                             createdAt = item.getLong("createdAt"),
                             updatedAt = item.getLong("updatedAt")
