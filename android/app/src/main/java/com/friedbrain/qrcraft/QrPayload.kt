@@ -21,6 +21,7 @@ data class QrInput(
 )
 
 fun buildQrPayload(input: QrInput): String? {
+    if (validateQrInput(input).isNotEmpty()) return null
     return when (input.type) {
         QrType.URL -> normalizeWebUrl(input.text)
         QrType.TEXT -> input.text.trim().takeIf { it.isNotEmpty() }
@@ -63,6 +64,93 @@ private fun escapeVCard(value: String): String = value
     .replace(",", "\\,")
     .replace("\n", "\\n")
 
+
+
+/** Field-level validation messages keyed by the input field name. */
+fun validateQrInput(input: QrInput): Map<String, String> {
+    val errors = linkedMapOf<String, String>()
+    when (input.type) {
+        QrType.URL -> if (normalizeWebUrl(input.text) == null) {
+            errors["text"] = "Enter a valid website, such as example.com."
+        }
+        QrType.TEXT -> {
+            if (input.text.isBlank()) errors["text"] = "Enter some text."
+            else if (input.text.toByteArray(Charsets.UTF_8).size > 2000) {
+                errors["text"] = "Text is too long. Keep it under 2,000 UTF-8 bytes."
+            }
+        }
+        QrType.WIFI -> {
+            val ssid = input.wifiName.trim()
+            val ssidBytes = ssid.toByteArray(Charsets.UTF_8).size
+            if (ssid.isEmpty()) errors["wifiName"] = "Enter your Wi-Fi network name."
+            else if (ssidBytes > 32) errors["wifiName"] = "Wi-Fi names must be 32 bytes or fewer."
+            else if (ssid.any { it.isISOControl() }) errors["wifiName"] = "Wi-Fi name contains unsupported control characters."
+
+            when (input.wifiSecurity) {
+                "WPA" -> {
+                    val password = input.wifiPassword
+                    val bytes = password.toByteArray(Charsets.UTF_8).size
+                    if (password.isEmpty()) errors["wifiPassword"] = "Enter the Wi-Fi password, or choose Open."
+                    else if (!(bytes in 8..63 || (password.length == 64 && password.all { it in '0'..'9' || it.lowercaseChar() in 'a'..'f' }))) {
+                        errors["wifiPassword"] = "WPA password must be 8–63 characters, or 64 hexadecimal characters."
+                    }
+                }
+                "WEP" -> {
+                    val password = input.wifiPassword
+                    val isHexKey = password.length in listOf(10, 26) &&
+                        password.all { it in '0'..'9' || it.lowercaseChar() in 'a'..'f' }
+                    val isTextKey = password.length in listOf(5, 13) && password.all { it.code in 32..126 }
+                    if (!(isHexKey || isTextKey)) {
+                        errors["wifiPassword"] = "WEP password must be 5 or 13 characters, or a 10/26-character hex key."
+                    }
+                }
+                "nopass" -> Unit
+                else -> errors["wifiSecurity"] = "Choose WPA, WEP or Open security."
+            }
+        }
+        QrType.CONTACT -> {
+            val name = input.contactName.trim()
+            val phone = input.contactPhone.trim()
+            val email = input.contactEmail.trim()
+            if (name.isEmpty()) errors["contactName"] = "Enter the contact's name."
+            else if (name.length > 100) errors["contactName"] = "Name must be 100 characters or fewer."
+
+            if (phone.isEmpty() && email.isEmpty()) {
+                errors["contactPhone"] = "Enter a phone number or email address."
+                errors["contactEmail"] = "Enter a phone number or email address."
+            } else if (phone.isNotEmpty() && !isValidPhoneNumber(phone)) {
+                errors["contactPhone"] = "Enter a valid phone number with 7–15 digits."
+            }
+
+            if (email.isNotEmpty() && !isValidEmailAddress(email)) {
+                errors["contactEmail"] = "Enter a valid email address."
+            }
+        }
+    }
+    return errors
+}
+
+fun isValidPhoneNumber(value: String): Boolean {
+    if (!Regex("^\\\\+?[0-9][0-9\\\\s().-]*$").matches(value)) return false
+    val digits = value.count { it.isDigit() }
+    return digits in 7..15
+}
+
+fun isValidEmailAddress(value: String): Boolean {
+    if (value.length > 254 || value.any { it.isWhitespace() }) return false
+    val parts = value.split("@")
+    if (parts.size != 2) return false
+    val local = parts[0]
+    val domain = parts[1]
+    if (local.isEmpty() || local.length > 64 || local.startsWith(".") || local.endsWith(".") || ".." in local) return false
+    if (!Regex("^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+$").matches(local)) return false
+    val labels = domain.split(".")
+    if (labels.size < 2 || labels.any { label ->
+        label.isEmpty() || label.length > 63 || label.startsWith("-") || label.endsWith("-") ||
+            !label.all { it.isLetterOrDigit() || it == '-' }
+    }) return false
+    return labels.last().length >= 2
+}
 
 /**
  * Returns a normalized HTTP(S) URL, or null when the input is not a web address.
