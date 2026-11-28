@@ -71,6 +71,13 @@ fun QrScannerScreen(
     var scannedValue by remember { mutableStateOf<String?>(null) }
     var torchEnabled by remember { mutableStateOf(false) }
     var camera by remember { mutableStateOf<Camera?>(null) }
+    var cameraProvider by remember { mutableStateOf<ProcessCameraProvider?>(null) }
+    val barcodeScanner = remember {
+        val options = BarcodeScannerOptions.Builder()
+            .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
+            .build()
+        BarcodeScanning.getClient(options)
+    }
     val cameraExecutor = remember { Executors.newSingleThreadExecutor() }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         hasPermission = granted
@@ -84,6 +91,8 @@ fun QrScannerScreen(
     DisposableEffect(Unit) {
         onDispose {
             camera?.cameraControl?.enableTorch(false)
+            cameraProvider?.unbindAll()
+            barcodeScanner.close()
             cameraExecutor.shutdown()
         }
     }
@@ -114,13 +123,10 @@ fun QrScannerScreen(
                     val providerFuture = ProcessCameraProvider.getInstance(context)
                     providerFuture.addListener({
                         val provider = providerFuture.get()
+                        cameraProvider = provider
                         val preview = Preview.Builder().build().also {
                             it.surfaceProvider = previewView.surfaceProvider
                         }
-                        val options = BarcodeScannerOptions.Builder()
-                            .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
-                            .build()
-                        val scanner = BarcodeScanning.getClient(options)
                         val analysis = ImageAnalysis.Builder()
                             .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                             .build()
@@ -130,7 +136,7 @@ fun QrScannerScreen(
                                 imageProxy.close()
                             } else {
                                 val image = InputImage.fromMediaImage(mediaImage, imageProxy.imageInfo.rotationDegrees)
-                                scanner.process(image)
+                                barcodeScanner.process(image)
                                     .addOnSuccessListener { barcodes ->
                                         val value = barcodes.firstOrNull { !it.rawValue.isNullOrBlank() }?.rawValue
                                         if (value != null && scannedValue == null) {
