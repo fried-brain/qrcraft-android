@@ -8,7 +8,8 @@ Create, customize, save and share QR codes without an account or cloud service. 
 
 - Generate QR codes for URLs, text, Wi-Fi, contacts, email, phone numbers and SMS.
 - Customize foreground and background colours.
-- Export QR codes as PNG images and share them with other apps.
+- Export QR codes as PNG images using Android's system file picker.
+- Share QR images with other apps through Android's share sheet.
 - Keep a local generation history.
 - Scan QR codes using the device camera.
 - Work offline for core generation, history and export features.
@@ -35,7 +36,7 @@ The GitHub Actions workflow builds the debug APK on pushes and pull requests.
 
 ## Development status
 
-The first milestone is the Android project scaffold and a working offline QR generator. Scanner, history, advanced styling and release signing will follow as separate milestones.
+The project currently includes offline URL, text, Wi-Fi and vCard contact QR generation, PNG export and image sharing. Scanner, history, advanced styling and release signing will follow as separate milestones.
 
 ## Privacy
 
