@@ -4,17 +4,25 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -150,6 +158,11 @@ fun QrBottomNavigation(
     selected: QrDestination,
     onSelect: (QrDestination) -> Unit
 ) {
+    val animatedIndex by animateFloatAsState(
+        targetValue = selected.ordinal.toFloat(),
+        animationSpec = tween(durationMillis = 520, easing = FastOutSlowInEasing),
+        label = "bottom-navigation-indicator"
+    )
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -160,36 +173,55 @@ fun QrBottomNavigation(
         shadowElevation = 18.dp,
         tonalElevation = 0.dp
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            QrDestination.entries.forEach { destination ->
-                val active = selected == destination
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(CircleShape)
-                        .clickable { onSelect(destination) }
-                        .semantics { contentDescription = destination.label }
-                        .background(if (active) QrGlassTheme.accent else Color.Transparent)
-                        .padding(vertical = 7.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(1.dp)
-                ) {
-                    Text(
-                        destination.symbol,
-                        color = if (active) Color.White else QrGlassTheme.text,
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.Medium
+        BoxWithConstraints(modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)) {
+            val itemWidth = maxWidth / QrDestination.entries.size
+            Box(
+                modifier = Modifier
+                    .offset(x = itemWidth * animatedIndex)
+                    .width(itemWidth)
+                    .height(74.dp)
+                    .background(QrGlassTheme.accent, CircleShape)
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                QrDestination.entries.forEach { destination ->
+                    val active = selected == destination
+                    val iconColor by androidx.compose.animation.animateColorAsState(
+                        targetValue = if (active) Color.White else QrGlassTheme.text,
+                        animationSpec = tween(300, easing = FastOutSlowInEasing),
+                        label = "navigation-icon-color"
                     )
-                    Text(
-                        destination.label,
-                        color = if (active) Color.White else QrGlassTheme.muted,
-                        fontSize = 9.sp,
-                        lineHeight = 10.sp
+                    val labelColor by androidx.compose.animation.animateColorAsState(
+                        targetValue = if (active) Color.White else QrGlassTheme.muted,
+                        animationSpec = tween(300, easing = FastOutSlowInEasing),
+                        label = "navigation-label-color"
                     )
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(CircleShape)
+                            .clickable { onSelect(destination) }
+                            .semantics { contentDescription = destination.label }
+                            .padding(vertical = 7.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(1.dp)
+                    ) {
+                        Text(
+                            destination.symbol,
+                            color = iconColor,
+                            fontSize = 24.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                        Text(
+                            destination.label,
+                            color = labelColor,
+                            fontSize = 9.sp,
+                            lineHeight = 10.sp
+                        )
+                    }
                 }
             }
         }
