@@ -44,14 +44,7 @@ fun QrGalleryScreen(
     var renameTarget by remember { mutableStateOf<QrGalleryEntry?>(null) }
     var renameText by remember { mutableStateOf("") }
     var deleteTarget by remember { mutableStateOf<QrGalleryEntry?>(null) }
-    val filtered = remember(entries, query) {
-        val needle = query.trim()
-        if (needle.isEmpty()) entries else entries.filter {
-            it.title.contains(needle, true) ||
-                it.type.label.contains(needle, true) ||
-                it.payload.contains(needle, true)
-        }
-    }
+    val filtered = remember(entries, query) { filterQrGalleryEntries(entries, query) }
 
     Column(
         modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 14.dp),
