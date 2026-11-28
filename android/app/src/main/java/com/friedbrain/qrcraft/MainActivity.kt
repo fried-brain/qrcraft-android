@@ -83,6 +83,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -154,6 +156,31 @@ private fun QRCraftApp() {
             contactEmail = contactEmail
         )
     )
+    val logoImportLock = remember { Mutex() }
+    fun openSavedDesign(entry: QrGalleryEntry, restored: RestoredGalleryDesign, onFailure: (String) -> Unit) {
+        val logoCopy = runCatching { galleryRepository.loadLogo(entry)?.let { createEditorLogoWorkingCopy(it, context.filesDir) } }
+        if (logoCopy.isFailure) {
+            onFailure(logoCopy.exceptionOrNull()?.message ?: "Could not restore the saved logo.")
+            return
+        }
+        selectedType = restored.type
+        text = restored.text
+        wifiName = restored.wifiName
+        wifiPassword = restored.wifiPassword
+        wifiSecurity = restored.wifiSecurity
+        contactName = restored.contactName
+        contactPhone = restored.contactPhone
+        contactEmail = restored.contactEmail
+        selectedPaletteIndex = entry.paletteIndex
+        selectedModuleStyle = entry.moduleStyle
+        exportSize = entry.exportSize
+        includeLogo = entry.includeLogo
+        customLogoFile = logoCopy.getOrNull()
+        generatedPayload = entry.payload
+        qrBitmap = restored.bitmap
+        message = "Restored from My Gallery."
+        selectedDestination = QrDestination.CREATE
+    }
     val logoPickerLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri != null) {
             coroutineScope.launch {
@@ -180,14 +207,17 @@ private fun QRCraftApp() {
                                 output.flush()
                                 output.fd.sync()
                             }
-                            backupFile.delete()
-                            if (targetFile.exists()) {
-                                check(targetFile.renameTo(backupFile)) { "Could not preserve the current logo." }
+                            // Serialize only the shared-file replacement, not image decoding.
+                            logoImportLock.withLock {
+                                backupFile.delete()
+                                if (targetFile.exists()) {
+                                    check(targetFile.renameTo(backupFile)) { "Could not preserve the current logo." }
+                                }
+                                val moved = tempFile.renameTo(targetFile)
+                                if (!moved && backupFile.exists()) backupFile.renameTo(targetFile)
+                                check(moved) { "Could not save that logo." }
+                                backupFile.delete()
                             }
-                            val moved = tempFile.renameTo(targetFile)
-                            if (!moved && backupFile.exists()) backupFile.renameTo(targetFile)
-                            check(moved) { "Could not save that logo." }
-                            backupFile.delete()
                         } finally {
                             decoded.recycle()
                             tempFile.delete()
@@ -277,34 +307,16 @@ private fun QRCraftApp() {
                                     onGallery = { selectedDestination = QrDestination.GALLERY },
                                     statusMessage = homeStatusMessage,
                                     onOpenRecent = { entry ->
-                                        restoreGalleryEntry(entry, galleryRepository)?.let { restored ->
-                                            selectedType = restored.type
-                                            text = restored.text
-                                            wifiName = restored.wifiName
-                                            wifiPassword = restored.wifiPassword
-                                            wifiSecurity = restored.wifiSecurity
-                                            contactName = restored.contactName
-                                            contactPhone = restored.contactPhone
-                                            contactEmail = restored.contactEmail
-                                            selectedPaletteIndex = entry.paletteIndex
-                                            selectedModuleStyle = entry.moduleStyle
-                                            exportSize = entry.exportSize
-                                            includeLogo = entry.includeLogo
-                                            customLogoFile = galleryRepository.loadLogo(entry)?.let { savedLogo ->
-                                                // The editor owns this working copy. Gallery assets stay
-                                                // private to their saved design until that design is deleted.
-                                                val workingLogo = File(context.filesDir, "custom_qr_logo.png")
-                                                savedLogo.copyTo(workingLogo, overwrite = true)
-                                                workingLogo
-                                            }
-                                            generatedPayload = entry.payload
-                                            qrBitmap = restored.bitmap
-                                            message = "Restored from My Gallery."
-                                            homeStatusMessage = ""
-                                            selectedDestination = QrDestination.CREATE
-                                        } ?: run {
+                                        val restored = restoreGalleryEntry(entry, galleryRepository)
+                                        if (restored == null) {
                                             message = "This saved QR image is missing or damaged."
                                             homeStatusMessage = message
+                                        } else {
+                                            openSavedDesign(entry, restored) { error ->
+                                                message = error
+                                                homeStatusMessage = error
+                                            }
+                                            if (selectedDestination == QrDestination.CREATE) homeStatusMessage = ""
                                         }
                                     }
                                 )
@@ -321,31 +333,12 @@ private fun QRCraftApp() {
                                         }
                                     },
                                     onOpen = { entry ->
-                                        restoreGalleryEntry(entry, galleryRepository)?.let { restored ->
-                                            selectedType = restored.type
-                                            text = restored.text
-                                            wifiName = restored.wifiName
-                                            wifiPassword = restored.wifiPassword
-                                            wifiSecurity = restored.wifiSecurity
-                                            contactName = restored.contactName
-                                            contactPhone = restored.contactPhone
-                                            contactEmail = restored.contactEmail
-                                            selectedPaletteIndex = entry.paletteIndex
-                                            selectedModuleStyle = entry.moduleStyle
-                                            exportSize = entry.exportSize
-                                            includeLogo = entry.includeLogo
-                                            customLogoFile = galleryRepository.loadLogo(entry)?.let { savedLogo ->
-                                                // The editor owns this working copy. Gallery assets stay
-                                                // private to their saved design until that design is deleted.
-                                                val workingLogo = File(context.filesDir, "custom_qr_logo.png")
-                                                savedLogo.copyTo(workingLogo, overwrite = true)
-                                                workingLogo
-                                            }
-                                            generatedPayload = entry.payload
-                                            qrBitmap = restored.bitmap
-                                            message = "Restored from My Gallery."
-                                            selectedDestination = QrDestination.CREATE
-                                        } ?: run { galleryStatus = "This saved QR image is missing or damaged." }
+                                        val restored = restoreGalleryEntry(entry, galleryRepository)
+                                        if (restored == null) {
+                                            galleryStatus = "This saved QR image is missing or damaged."
+                                        } else {
+                                            openSavedDesign(entry, restored) { error -> galleryStatus = error }
+                                        }
                                     },
                                     onRename = { id, title ->
                                         runCatching { galleryRepository.rename(id, title) }
