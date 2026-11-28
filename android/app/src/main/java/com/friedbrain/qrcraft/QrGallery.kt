@@ -59,6 +59,16 @@ class QrGalleryRepository(
     private val directory: File,
     private val metadataStore: QrGalleryMetadataStore
 ) {
+    private fun writeMetadata(value: String) {
+        val previous = metadataStore.read()
+        try {
+            metadataStore.write(value)
+        } catch (error: Exception) {
+            runCatching { metadataStore.write(previous) }
+            throw error
+        }
+    }
+
     fun list(): List<QrGalleryEntry> = decodeEntries(metadataStore.read())
         .sortedByDescending { it.updatedAt }
 
@@ -106,7 +116,7 @@ class QrGalleryRepository(
                 }
             }
             val entries = list() + saved
-            metadataStore.write(encodeEntries(entries))
+            writeMetadata(encodeEntries(entries))
             return saved
         } catch (error: Exception) {
             imageFile.delete()
@@ -122,7 +132,7 @@ class QrGalleryRepository(
         val entries = list()
         val target = entries.firstOrNull { it.id == id } ?: return null
         val renamed = target.copy(title = cleanTitle, updatedAt = System.currentTimeMillis())
-        metadataStore.write(encodeEntries(entries.map { if (it.id == id) renamed else it }))
+        writeMetadata(encodeEntries(entries.map { if (it.id == id) renamed else it }))
         return renamed
     }
 
@@ -135,7 +145,7 @@ class QrGalleryRepository(
         check(logoFile == null || !logoFile.exists() || logoFile.delete()) { "QR image deleted, but its logo could not be deleted. Try again." }
         // Keep metadata until image cleanup succeeds. If metadata persistence fails,
         // the now-missing PNG remains a retryable entry and the next delete can finish.
-        metadataStore.write(encodeEntries(entries.filterNot { it.id == id }))
+        writeMetadata(encodeEntries(entries.filterNot { it.id == id }))
         return true
     }
 
