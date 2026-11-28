@@ -273,7 +273,7 @@ private fun QRCraftApp() {
                             QrType.entries.take(2).forEach { type ->
                                 FilterChip(
                                     selected = selectedType == type,
-                                    onClick = { selectedType = type; qrBitmap = null; message = "Enter the details, then generate." },
+                                    onClick = { selectedType = type; qrBitmap = null; generatedPayload = null; message = "Enter the details, then generate." },
                                     label = { Text(type.label) }
                                 )
                             }
@@ -291,7 +291,7 @@ private fun QRCraftApp() {
                         Text("CONTENT", color = Violet, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                         when (selectedType) {
                             QrType.URL -> OutlinedTextField(
-                                value = text, onValueChange = { text = it },
+                                value = text, onValueChange = { text = it; qrBitmap = null; generatedPayload = null },
                                 modifier = Modifier.fillMaxWidth(), singleLine = true,
                                 placeholder = { Text("example.com") }, label = { Text("Website address") },
                                 isError = text.isNotBlank() && normalizeWebUrl(text) == null,
@@ -303,7 +303,7 @@ private fun QRCraftApp() {
                                 shape = RoundedCornerShape(14.dp)
                             )
                             QrType.TEXT -> OutlinedTextField(
-                                value = text, onValueChange = { text = it },
+                                value = text, onValueChange = { text = it; qrBitmap = null; generatedPayload = null },
                                 modifier = Modifier.fillMaxWidth(), minLines = 3,
                                 placeholder = { Text("Write your message…") }, label = { Text("Text") },
                                 isError = fieldErrors.containsKey("text"),
@@ -312,7 +312,7 @@ private fun QRCraftApp() {
                             )
                             QrType.WIFI -> {
                                 OutlinedTextField(
-                                    value = wifiName, onValueChange = { wifiName = it },
+                                    value = wifiName, onValueChange = { wifiName = it; qrBitmap = null; generatedPayload = null },
                                     modifier = Modifier.fillMaxWidth(), singleLine = true,
                                     label = { Text("Wi-Fi network name (SSID)") },
                                     isError = wifiName.isNotBlank() && fieldErrors.containsKey("wifiName"),
@@ -320,7 +320,7 @@ private fun QRCraftApp() {
                                     shape = RoundedCornerShape(14.dp)
                                 )
                                 OutlinedTextField(
-                                    value = wifiPassword, onValueChange = { wifiPassword = it },
+                                    value = wifiPassword, onValueChange = { wifiPassword = it; qrBitmap = null; generatedPayload = null },
                                     modifier = Modifier.fillMaxWidth(), singleLine = true,
                                     label = { Text("Wi-Fi password") },
                                     visualTransformation = PasswordVisualTransformation(),
@@ -333,7 +333,7 @@ private fun QRCraftApp() {
                                     listOf("WPA", "WEP", "nopass").forEach { security ->
                                         FilterChip(
                                             selected = wifiSecurity == security,
-                                            onClick = { wifiSecurity = security },
+                                            onClick = { wifiSecurity = security; qrBitmap = null; generatedPayload = null },
                                             label = { Text(if (security == "nopass") "Open" else security) }
                                         )
                                     }
@@ -341,7 +341,7 @@ private fun QRCraftApp() {
                             }
                             QrType.CONTACT -> {
                                 OutlinedTextField(
-                                    value = contactName, onValueChange = { contactName = it },
+                                    value = contactName, onValueChange = { contactName = it; qrBitmap = null; generatedPayload = null },
                                     modifier = Modifier.fillMaxWidth(), singleLine = true,
                                     label = { Text("Full name") },
                                     isError = contactName.isNotBlank() && fieldErrors.containsKey("contactName"),
@@ -349,7 +349,7 @@ private fun QRCraftApp() {
                                     shape = RoundedCornerShape(14.dp)
                                 )
                                 OutlinedTextField(
-                                    value = contactPhone, onValueChange = { contactPhone = it },
+                                    value = contactPhone, onValueChange = { contactPhone = it; qrBitmap = null; generatedPayload = null },
                                     modifier = Modifier.fillMaxWidth(), singleLine = true,
                                     label = { Text("Phone number") },
                                     isError = contactPhone.isNotBlank() && fieldErrors.containsKey("contactPhone"),
@@ -357,7 +357,7 @@ private fun QRCraftApp() {
                                     shape = RoundedCornerShape(14.dp)
                                 )
                                 OutlinedTextField(
-                                    value = contactEmail, onValueChange = { contactEmail = it },
+                                    value = contactEmail, onValueChange = { contactEmail = it; qrBitmap = null; generatedPayload = null },
                                     modifier = Modifier.fillMaxWidth(), singleLine = true,
                                     label = { Text("Email address") },
                                     isError = contactEmail.isNotBlank() && fieldErrors.containsKey("contactEmail"),
