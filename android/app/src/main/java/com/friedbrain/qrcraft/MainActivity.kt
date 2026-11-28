@@ -26,11 +26,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
@@ -71,14 +74,25 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private val Ink = Color(0xFF090A12)
-private val Panel = Color(0xFF151827)
-private val Violet = Color(0xFF8B5CF6)
-private val Muted = Color(0xFFA5A9BC)
+private val Ink = QrGlassTheme.background
+private val Panel = QrGlassTheme.surface
+private val Violet = QrGlassTheme.violet
+private val Muted = QrGlassTheme.muted
 
 @Composable
 private fun QRCraftApp() {
     val context = LocalContext.current
+    val galleryRepository = remember {
+        QrGalleryRepository(
+            File(context.filesDir, "qr_gallery"),
+            SharedPreferencesQrGalleryMetadataStore(context)
+        )
+    }
+    var galleryEntries by remember { mutableStateOf(galleryRepository.list()) }
+    var selectedDestination by remember { mutableStateOf(QrDestination.HOME) }
+    var generatedPayload by remember { mutableStateOf<String?>(null) }
+    var showWifiSaveConfirmation by remember { mutableStateOf(false) }
+    var galleryStatus by remember { mutableStateOf("") }
     var selectedType by remember { mutableStateOf(QrType.URL) }
     var text by remember { mutableStateOf("") }
     var wifiName by remember { mutableStateOf("") }
@@ -149,10 +163,93 @@ private fun QRCraftApp() {
                     }
                 )
             } else {
-            Column(
-                modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp)
-            ) {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        when (selectedDestination) {
+                            QrDestination.HOME -> Column(
+                                modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp)
+                            ) {
+                                QrHomeScreen(
+                                    recentEntries = galleryEntries,
+                                    imageFor = { entry ->
+                                        galleryRepository.loadPng(entry)?.let { bytes ->
+                                            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                                        }
+                                    },
+                                    onCreate = { selectedDestination = QrDestination.CREATE },
+                                    onScan = { showScanner = true },
+                                    onGallery = { selectedDestination = QrDestination.GALLERY },
+                                    onOpenRecent = { entry ->
+                                        restoreGalleryEntry(entry, galleryRepository)?.let { restored ->
+                                            selectedType = restored.type
+                                            text = restored.text
+                                            wifiName = restored.wifiName
+                                            wifiPassword = restored.wifiPassword
+                                            wifiSecurity = restored.wifiSecurity
+                                            contactName = restored.contactName
+                                            contactPhone = restored.contactPhone
+                                            contactEmail = restored.contactEmail
+                                            selectedPaletteIndex = entry.paletteIndex
+                                            selectedModuleStyle = entry.moduleStyle
+                                            exportSize = entry.exportSize
+                                            includeLogo = entry.includeLogo
+                                            generatedPayload = entry.payload
+                                            qrBitmap = restored.bitmap
+                                            message = "Restored from My Gallery."
+                                            selectedDestination = QrDestination.CREATE
+                                        } ?: run { galleryStatus = "This saved QR image is missing or damaged." }
+                                    }
+                                )
+                            }
+                            QrDestination.GALLERY -> Column(modifier = Modifier.fillMaxSize()) {
+                                if (galleryStatus.isNotBlank()) {
+                                    Text(galleryStatus, color = Muted, modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp))
+                                }
+                                QrGalleryScreen(
+                                    entries = galleryEntries,
+                                    imageFor = { entry ->
+                                        galleryRepository.loadPng(entry)?.let { bytes ->
+                                            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                                        }
+                                    },
+                                    onOpen = { entry ->
+                                        restoreGalleryEntry(entry, galleryRepository)?.let { restored ->
+                                            selectedType = restored.type
+                                            text = restored.text
+                                            wifiName = restored.wifiName
+                                            wifiPassword = restored.wifiPassword
+                                            wifiSecurity = restored.wifiSecurity
+                                            contactName = restored.contactName
+                                            contactPhone = restored.contactPhone
+                                            contactEmail = restored.contactEmail
+                                            selectedPaletteIndex = entry.paletteIndex
+                                            selectedModuleStyle = entry.moduleStyle
+                                            exportSize = entry.exportSize
+                                            includeLogo = entry.includeLogo
+                                            generatedPayload = entry.payload
+                                            qrBitmap = restored.bitmap
+                                            message = "Restored from My Gallery."
+                                            selectedDestination = QrDestination.CREATE
+                                        } ?: run { galleryStatus = "This saved QR image is missing or damaged." }
+                                    },
+                                    onRename = { id, title ->
+                                        runCatching { galleryRepository.rename(id, title) }
+                                            .onSuccess { galleryStatus = if (it != null) "Design renamed." else "Design not found." }
+                                            .onFailure { galleryStatus = it.message ?: "Rename failed." }
+                                        galleryEntries = galleryRepository.list()
+                                    },
+                                    onDelete = { id ->
+                                        runCatching { galleryRepository.delete(id) }
+                                            .onSuccess { galleryStatus = if (it == true) "Design deleted from this device." else "Design not found." }
+                                            .onFailure { galleryStatus = it.message ?: "Delete failed." }
+                                        galleryEntries = galleryRepository.list()
+                                    }
+                                )
+                            }
+                            QrDestination.CREATE -> Column(
+                                modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp),
+                                verticalArrangement = Arrangement.spacedBy(18.dp)
+                            ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Image(
                         painter = painterResource(R.drawable.qrcraft_brand_logo),
@@ -287,6 +384,7 @@ private fun QRCraftApp() {
                                 )
                                 if (payload == null) {
                                     qrBitmap = null
+                                    generatedPayload = null
                                     message = fieldErrors.values.firstOrNull() ?: "Please check the entered details."
                                 } else {
                                     val palette = qrColorPresets[selectedPaletteIndex]
@@ -300,6 +398,7 @@ private fun QRCraftApp() {
                                         context = context
                                     )
                                     qrBitmap = result
+                                    generatedPayload = if (result != null) payload else null
                                     message = if (result != null) "Your ${selectedType.label} QR code is ready." else "Couldn't generate this QR code."
                                 }
                             },
@@ -427,6 +526,24 @@ private fun QRCraftApp() {
                                 shape = RoundedCornerShape(12.dp)
                             ) { Text("Share") }
                         }
+                        TextButton(
+                            onClick = {
+                                if (selectedType == QrType.WIFI) {
+                                    showWifiSaveConfirmation = true
+                                } else {
+                                    saveGeneratedQrToGallery(
+                                        context, galleryRepository, qrBitmap, generatedPayload, selectedType,
+                                        text, wifiName, wifiSecurity, contactName, contactPhone, contactEmail,
+                                        selectedPaletteIndex, selectedModuleStyle, exportSize, includeLogo,
+                                        confirmSensitiveWifi = false,
+                                        onSaved = { galleryEntries = galleryRepository.list(); message = "Saved to My Gallery." },
+                                        onError = { message = it }
+                                    )
+                                }
+                            },
+                            enabled = qrBitmap != null && generatedPayload != null,
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("＋  Save to Gallery", color = QrGlassTheme.violet) }
                     }
                 }
 
@@ -445,10 +562,117 @@ private fun QRCraftApp() {
                     Text("QRCraft • v0.5", color = Muted, fontSize = 11.sp)
                 }
                 Spacer(Modifier.height(8.dp))
-            }
+                            }
+                        }
+                    }
+                    QrBottomNavigation(
+                        selected = selectedDestination,
+                        onSelect = { selectedDestination = it }
+                    )
+                }
             }
         }
     }
+
+    if (showWifiSaveConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showWifiSaveConfirmation = false },
+            title = { Text("Save Wi-Fi QR to Gallery?") },
+            text = { Text("This QR code contains your Wi-Fi password. Anyone with access to this device's saved gallery could view or share it. Save it only if you trust this device.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showWifiSaveConfirmation = false
+                    saveGeneratedQrToGallery(
+                        context, galleryRepository, qrBitmap, generatedPayload, selectedType,
+                        text, wifiName, wifiSecurity, contactName, contactPhone, contactEmail,
+                        selectedPaletteIndex, selectedModuleStyle, exportSize, includeLogo,
+                        confirmSensitiveWifi = true,
+                        onSaved = { galleryEntries = galleryRepository.list(); galleryStatus = "Wi-Fi QR saved to this device." },
+                        onError = { galleryStatus = it }
+                    )
+                }) { Text("Save on this device") }
+            },
+            dismissButton = { TextButton(onClick = { showWifiSaveConfirmation = false }) { Text("Cancel") } }
+        )
+    }
+}
+
+
+private data class RestoredGalleryDesign(
+    val type: QrType,
+    val text: String,
+    val wifiName: String,
+    val wifiPassword: String,
+    val wifiSecurity: String,
+    val contactName: String,
+    val contactPhone: String,
+    val contactEmail: String,
+    val bitmap: Bitmap
+)
+
+private fun restoreGalleryEntry(entry: QrGalleryEntry, repository: QrGalleryRepository): RestoredGalleryDesign? {
+    val bytes = repository.loadPng(entry) ?: return null
+    val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null
+    return RestoredGalleryDesign(
+        type = entry.type,
+        text = entry.text,
+        wifiName = entry.wifiName,
+        wifiPassword = extractWifiPasswordFromPayload(entry.payload),
+        wifiSecurity = entry.wifiSecurity,
+        contactName = entry.contactName,
+        contactPhone = entry.contactPhone,
+        contactEmail = entry.contactEmail,
+        bitmap = bitmap
+    )
+}
+
+private fun saveGeneratedQrToGallery(
+    context: android.content.Context,
+    repository: QrGalleryRepository,
+    bitmap: Bitmap?,
+    payload: String?,
+    type: QrType,
+    text: String,
+    wifiName: String,
+    wifiSecurity: String,
+    contactName: String,
+    contactPhone: String,
+    contactEmail: String,
+    paletteIndex: Int,
+    moduleStyle: QrModuleStyle,
+    exportSize: Int,
+    includeLogo: Boolean,
+    confirmSensitiveWifi: Boolean,
+    onSaved: () -> Unit,
+    onError: (String) -> Unit
+) {
+    if (bitmap == null || payload.isNullOrBlank()) {
+        onError("Generate a QR code before saving.")
+        return
+    }
+    val now = System.currentTimeMillis()
+    val entry = QrGalleryEntry(
+        id = "",
+        title = "${type.label} QR ${java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(java.util.Date(now))}",
+        type = type,
+        payload = payload,
+        text = if (type == QrType.URL || type == QrType.TEXT) text else "",
+        wifiName = if (type == QrType.WIFI) wifiName else "",
+        wifiSecurity = if (type == QrType.WIFI) wifiSecurity else "WPA",
+        contactName = if (type == QrType.CONTACT) contactName else "",
+        contactPhone = if (type == QrType.CONTACT) contactPhone else "",
+        contactEmail = if (type == QrType.CONTACT) contactEmail else "",
+        paletteIndex = paletteIndex,
+        moduleStyle = moduleStyle,
+        exportSize = exportSize,
+        includeLogo = includeLogo,
+        imageFileName = "",
+        createdAt = now,
+        updatedAt = now
+    )
+    runCatching { repository.saveBitmap(entry, bitmap, confirmSensitiveWifi) }
+        .onSuccess { onSaved() }
+        .onFailure { onError(it.message ?: "Could not save this QR design.") }
 }
 
 private fun createQrBitmap(
