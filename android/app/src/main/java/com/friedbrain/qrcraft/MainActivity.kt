@@ -82,6 +82,18 @@ private fun QRCraftApp() {
     var message by remember { mutableStateOf("Choose a QR type and enter its details.") }
     var showScanner by remember { mutableStateOf(false) }
     var scanHistory by remember { mutableStateOf(loadScanHistory(context)) }
+    val fieldErrors = validateQrInput(
+        QrInput(
+            type = selectedType,
+            text = text,
+            wifiName = wifiName,
+            wifiPassword = wifiPassword,
+            wifiSecurity = wifiSecurity,
+            contactName = contactName,
+            contactPhone = contactPhone,
+            contactEmail = contactEmail
+        )
+    )
     val saveImageLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri: Uri? ->
         val bitmap = qrBitmap
         if (uri == null) {
@@ -176,18 +188,27 @@ private fun QRCraftApp() {
                                 value = text, onValueChange = { text = it },
                                 modifier = Modifier.fillMaxWidth(), minLines = 3,
                                 placeholder = { Text("Write your message…") }, label = { Text("Text") },
+                                isError = fieldErrors.containsKey("text"),
+                                supportingText = { fieldErrors["text"]?.let { Text(it) } },
                                 shape = RoundedCornerShape(14.dp)
                             )
                             QrType.WIFI -> {
                                 OutlinedTextField(
                                     value = wifiName, onValueChange = { wifiName = it },
                                     modifier = Modifier.fillMaxWidth(), singleLine = true,
-                                    label = { Text("Wi-Fi network name (SSID)") }, shape = RoundedCornerShape(14.dp)
+                                    label = { Text("Wi-Fi network name (SSID)") },
+                                    isError = wifiName.isNotBlank() && fieldErrors.containsKey("wifiName"),
+                                    supportingText = { if (wifiName.isNotBlank()) fieldErrors["wifiName"]?.let { Text(it) } },
+                                    shape = RoundedCornerShape(14.dp)
                                 )
                                 OutlinedTextField(
                                     value = wifiPassword, onValueChange = { wifiPassword = it },
                                     modifier = Modifier.fillMaxWidth(), singleLine = true,
-                                    label = { Text("Wi-Fi password") }, visualTransformation = PasswordVisualTransformation(), shape = RoundedCornerShape(14.dp)
+                                    label = { Text("Wi-Fi password") },
+                                    visualTransformation = PasswordVisualTransformation(),
+                                    isError = wifiPassword.isNotEmpty() && fieldErrors.containsKey("wifiPassword"),
+                                    supportingText = { if (wifiPassword.isNotEmpty() || wifiName.isNotBlank()) fieldErrors["wifiPassword"]?.let { Text(it) } },
+                                    shape = RoundedCornerShape(14.dp)
                                 )
                                 Text("SECURITY", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -204,17 +225,26 @@ private fun QRCraftApp() {
                                 OutlinedTextField(
                                     value = contactName, onValueChange = { contactName = it },
                                     modifier = Modifier.fillMaxWidth(), singleLine = true,
-                                    label = { Text("Full name") }, shape = RoundedCornerShape(14.dp)
+                                    label = { Text("Full name") },
+                                    isError = contactName.isNotBlank() && fieldErrors.containsKey("contactName"),
+                                    supportingText = { if (contactName.isNotBlank() || contactPhone.isNotBlank() || contactEmail.isNotBlank()) fieldErrors["contactName"]?.let { Text(it) } },
+                                    shape = RoundedCornerShape(14.dp)
                                 )
                                 OutlinedTextField(
                                     value = contactPhone, onValueChange = { contactPhone = it },
                                     modifier = Modifier.fillMaxWidth(), singleLine = true,
-                                    label = { Text("Phone number") }, shape = RoundedCornerShape(14.dp)
+                                    label = { Text("Phone number") },
+                                    isError = contactPhone.isNotBlank() && fieldErrors.containsKey("contactPhone"),
+                                    supportingText = { if (contactPhone.isNotBlank() || (contactPhone.isBlank() && contactEmail.isBlank())) fieldErrors["contactPhone"]?.let { Text(it) } },
+                                    shape = RoundedCornerShape(14.dp)
                                 )
                                 OutlinedTextField(
                                     value = contactEmail, onValueChange = { contactEmail = it },
                                     modifier = Modifier.fillMaxWidth(), singleLine = true,
-                                    label = { Text("Email address") }, shape = RoundedCornerShape(14.dp)
+                                    label = { Text("Email address") },
+                                    isError = contactEmail.isNotBlank() && fieldErrors.containsKey("contactEmail"),
+                                    supportingText = { if (contactEmail.isNotBlank() || (contactPhone.isBlank() && contactEmail.isBlank())) fieldErrors["contactEmail"]?.let { Text(it) } },
+                                    shape = RoundedCornerShape(14.dp)
                                 )
                                 Text("Enter a name and at least a phone number or email.", color = Muted, fontSize = 12.sp)
                             }
@@ -236,12 +266,7 @@ private fun QRCraftApp() {
                                 )
                                 if (payload == null) {
                                     qrBitmap = null
-                                    message = when (selectedType) {
-                                        QrType.URL -> "Enter a valid website address, such as example.com."
-                                        QrType.TEXT -> "Enter some content first."
-                                        QrType.WIFI -> "Enter your Wi-Fi network name."
-                                        QrType.CONTACT -> "Enter a name and phone or email."
-                                    }
+                                    message = fieldErrors.values.firstOrNull() ?: "Please check the entered details."
                                 } else {
                                     val result = createQrBitmap(payload)
                                     qrBitmap = result
