@@ -211,15 +211,17 @@ fun filterQrGalleryEntries(entries: List<QrGalleryEntry>, query: String): List<Q
 /** Reads the password back from an explicitly saved WIFI: payload without storing a separate password field. */
 fun extractWifiPasswordFromPayload(payload: String): String {
     if (!payload.startsWith("WIFI:", ignoreCase = true)) return ""
-    val value = payload.substringAfter("P:", "").substringBefore(";")
+    val encoded = payload.substringAfter("P:", "")
     val result = StringBuilder()
     var escaped = false
-    value.forEach { char ->
+    for (char in encoded) {
         if (escaped) {
             result.append(char)
             escaped = false
         } else if (char == '\\\\') {
             escaped = true
+        } else if (char == ';') {
+            break
         } else {
             result.append(char)
         }
