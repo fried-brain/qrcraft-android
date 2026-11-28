@@ -79,6 +79,8 @@ private fun QRCraftApp() {
     var contactEmail by remember { mutableStateOf("") }
     var qrBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var message by remember { mutableStateOf("Choose a QR type and enter its details.") }
+    var showScanner by remember { mutableStateOf(false) }
+    var scanHistory by remember { mutableStateOf(loadScanHistory(context = androidx.compose.ui.platform.LocalContext.current)) }
     val context = LocalContext.current
     val saveImageLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri: Uri? ->
         val bitmap = qrBitmap
@@ -101,6 +103,15 @@ private fun QRCraftApp() {
         onSurface = Color.White
     )) {
         Surface(modifier = Modifier.fillMaxSize(), color = Ink) {
+            if (showScanner) {
+                QrScannerScreen(
+                    onClose = { showScanner = false },
+                    onScanned = { value ->
+                        scanHistory = appendScanHistory(scanHistory, value)
+                        saveScanHistory(context, scanHistory)
+                    }
+                )
+            } else {
             Column(
                 modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp)
@@ -116,6 +127,8 @@ private fun QRCraftApp() {
                         Text("QRCraft", fontSize = 25.sp, fontWeight = FontWeight.Bold, color = Color.White)
                         Text("YOUR IDEAS. ONE SCAN.", fontSize = 10.sp, color = Muted, letterSpacing = 2.sp)
                     }
+                    Spacer(Modifier.weight(1f))
+                    Button(onClick = { showScanner = true }, colors = ButtonDefaults.buttonColors(containerColor = Violet, contentColor = Color.White)) { Text("Scan QR") }
                 }
 
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -295,11 +308,22 @@ private fun QRCraftApp() {
                     }
                 }
 
+                if (scanHistory.isNotEmpty()) {
+                    Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
+                        Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("RECENT SCANS", color = Violet, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 1.5.sp)
+                            scanHistory.take(5).forEach { item ->
+                                Text(item, color = Muted, fontSize = 12.sp, maxLines = 2)
+                            }
+                        }
+                    }
+                }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("100% on-device generation", color = Muted, fontSize = 11.sp)
-                    Text("QRCraft • v0.3", color = Muted, fontSize = 11.sp)
+                    Text("QRCraft • v0.4", color = Muted, fontSize = 11.sp)
                 }
                 Spacer(Modifier.height(8.dp))
+            }
             }
         }
     }
