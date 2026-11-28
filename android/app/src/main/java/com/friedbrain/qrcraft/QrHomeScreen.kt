@@ -31,9 +31,13 @@ fun QrHomeScreen(
     onCreate: () -> Unit,
     onScan: () -> Unit,
     onGallery: () -> Unit,
+    statusMessage: String = "",
     onOpenRecent: (QrGalleryEntry) -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        if (statusMessage.isNotBlank()) {
+            Text(statusMessage, color = QrGlassTheme.muted, fontSize = 13.sp)
+        }
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
