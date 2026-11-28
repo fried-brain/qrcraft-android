@@ -1,9 +1,15 @@
 package com.friedbrain.qrcraft
 
+import android.content.Intent
 import android.graphics.Bitmap
+import android.net.Uri
+import java.io.File
+import java.io.FileOutputStream
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -38,9 +44,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
 import androidx.compose.ui.unit.sp
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
@@ -71,6 +79,19 @@ private fun QRCraftApp() {
     var contactEmail by remember { mutableStateOf("") }
     var qrBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var message by remember { mutableStateOf("Choose a QR type and enter its details.") }
+    val context = LocalContext.current
+    val saveImageLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri: Uri? ->
+        val bitmap = qrBitmap
+        if (uri == null) {
+            message = "Save cancelled."
+        } else if (bitmap != null) {
+            val saved = runCatching {
+                val output = context.contentResolver.openOutputStream(uri) ?: error("Could not open destination.")
+                output.use { if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) error("PNG encoding failed.") }
+            }.isSuccess
+            message = if (saved) "PNG saved successfully." else "PNG save failed."
+        }
+    }
 
     MaterialTheme(colorScheme = darkColorScheme(
         primary = Violet,
@@ -209,7 +230,7 @@ private fun QRCraftApp() {
                             },
                             modifier = Modifier.fillMaxWidth().height(52.dp),
                             shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Violet)
+                            colors = ButtonDefaults.buttonColors(containerColor = Violet, contentColor = Color.White)
                         ) {
                             Text("Generate QR code", fontWeight = FontWeight.Bold)
                         }
@@ -238,12 +259,45 @@ private fun QRCraftApp() {
                             }
                         }
                         Text(message, color = Muted, fontSize = 13.sp)
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Button(
+                                onClick = { saveImageLauncher.launch("${sanitizeQrFileName("QRCraft-${selectedType.label}")}.png") },
+                                enabled = qrBitmap != null,
+                                modifier = Modifier.weight(1f),
+                                colors = ButtonDefaults.buttonColors(containerColor = Violet, contentColor = Color.White),
+                                shape = RoundedCornerShape(12.dp)
+                            ) { Text("Save PNG") }
+                            Button(
+                                onClick = {
+                                    val bitmap = qrBitmap
+                                    if (bitmap != null) {
+                                        runCatching {
+                                            val shareDir = File(context.cacheDir, "shared")
+                                            if (!shareDir.exists() && !shareDir.mkdirs()) error("Could not create share cache.")
+                                            val file = File(shareDir, "qrcraft-${System.currentTimeMillis()}.png")
+                                            FileOutputStream(file).use { if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) error("PNG encoding failed.") }
+                                            val contentUri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+                                            val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                                type = "image/png"
+                                                putExtra(Intent.EXTRA_STREAM, contentUri)
+                                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                            }
+                                            context.startActivity(Intent.createChooser(sendIntent, "Share QR code"))
+                                        }.onFailure { message = "QR sharing failed." }
+                                    }
+                                },
+                                enabled = qrBitmap != null,
+                                modifier = Modifier.weight(1f),
+                                colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Color.White),
+                                shape = RoundedCornerShape(12.dp)
+                            ) { Text("Share") }
+                        }
                     }
                 }
 
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("100% on-device generation", color = Muted, fontSize = 11.sp)
-                    Text("QRCraft • v0.2", color = Muted, fontSize = 11.sp)
+                    Text("QRCraft • v0.3", color = Muted, fontSize = 11.sp)
                 }
                 Spacer(Modifier.height(8.dp))
             }
