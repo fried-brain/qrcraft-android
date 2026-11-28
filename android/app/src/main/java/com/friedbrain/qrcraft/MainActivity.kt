@@ -317,13 +317,28 @@ private fun QRCraftApp() {
                     Column(modifier = Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("CUSTOMIZE QR", color = Violet, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                         Text("COLOUR PALETTE", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            qrColorPresets.forEachIndexed { index, preset ->
-                                FilterChip(
-                                    selected = selectedPaletteIndex == index,
-                                    onClick = { selectedPaletteIndex = index; qrBitmap = null },
-                                    label = { Text(preset.name) }
-                                )
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf(0, 1).forEach { row ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    listOf(row * 2, row * 2 + 1).forEach { index ->
+                                        val preset = qrColorPresets[index]
+                                        FilterChip(
+                                            modifier = Modifier.weight(1f),
+                                            selected = selectedPaletteIndex == index,
+                                            onClick = { selectedPaletteIndex = index; qrBitmap = null },
+                                            label = {
+                                                Text(
+                                                    preset.name,
+                                                    maxLines = 1,
+                                                    softWrap = false
+                                                )
+                                            }
+                                        )
+                                    }
+                                }
                             }
                         }
                         Text("MODULE STYLE", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
