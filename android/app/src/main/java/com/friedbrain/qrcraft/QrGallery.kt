@@ -36,6 +36,27 @@ data class QrGalleryEntry(
     val updatedAt: Long
 )
 
+/**
+ * Creates an editor-owned copy of a gallery logo.
+ * Gallery files must remain untouched when the editor replaces or resets its logo.
+ */
+fun createEditorLogoWorkingCopy(galleryLogo: File, targetDirectory: File): File {
+    require(galleryLogo.isFile) { "The saved logo is missing." }
+    if (!targetDirectory.exists()) {
+        check(targetDirectory.mkdirs()) { "Could not prepare logo storage." }
+    }
+    val workingCopy = File.createTempFile("qrcraft_editor_logo_", ".png", targetDirectory)
+    try {
+        galleryLogo.inputStream().use { input ->
+            workingCopy.outputStream().use { output -> input.copyTo(output) }
+        }
+        return workingCopy
+    } catch (error: Exception) {
+        workingCopy.delete()
+        throw error
+    }
+}
+
 interface QrGalleryMetadataStore {
     fun read(): String
     fun write(value: String)
