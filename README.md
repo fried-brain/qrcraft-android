@@ -12,7 +12,8 @@ Create, customize, save and share QR codes without an account or cloud service. 
 - Export at 640, 1024 or 1600 pixels.
 - Export QR codes as PNG images using Android's system file picker.
 - Share QR images with other apps through Android's share sheet.
-- Keep a local generation history.
+- Save, search, rename, restore and delete QR designs in a private on-device gallery.
+- Keep a local scan history.
 - Scan QR codes using the device camera.
 - Work offline for core generation, history and export features.
 
@@ -38,7 +39,7 @@ The GitHub Actions workflow builds the debug APK on pushes and pull requests.
 
 ## Development status
 
-QRCraft v0.5 includes offline URL, text, Wi-Fi and vCard contact QR generation; URL/contact/Wi-Fi/text validation; CameraX scanning; flashlight control; local scan history; PNG export and image sharing. QR styling includes four contrast-checked palettes, square/rounded/dot modules, optional centre logo, and 640/1024/1600-pixel export. Supplied brand logo, app icon and starting-screen artwork are copied from `Assets/` into generated Android resources during the Gradle build. Release signing remains a future milestone.
+QRCraft v0.6 includes offline URL, text, Wi-Fi and vCard contact QR generation; input validation; CameraX scanning; flashlight control; local scan history; PNG export and image sharing. The Balanced Glass interface uses an icon-inspired violet/blue/magenta gradient, translucent panels and Home/Create/Gallery navigation. QR styling includes four contrast-checked palettes, square/rounded/dot modules, optional centre logo, and 640/1024/1600-pixel export. My QR Gallery stores PNGs and design metadata in app-private storage, supports search, rename, delete and restore, and has no cloud dependency. Saving a Wi-Fi QR requires a confirmation because its QR payload contains the network password; the password is not stored in a separate metadata field. Supplied brand logo, app icon and starting-screen artwork are bundled during the Gradle build. Release signing remains a future milestone.
 
 ## Privacy
 
