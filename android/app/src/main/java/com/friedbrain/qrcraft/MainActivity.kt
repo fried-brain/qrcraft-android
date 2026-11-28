@@ -43,7 +43,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -139,14 +139,15 @@ private fun QRCraftApp() {
         }
     }
 
-    MaterialTheme(colorScheme = darkColorScheme(
-        primary = Violet,
+    MaterialTheme(colorScheme = lightColorScheme(
+        primary = QrGlassTheme.accent,
+        secondary = QrGlassTheme.blue,
         background = Ink,
-        surface = Panel,
-        onBackground = Color.White,
-        onSurface = Color.White
+        surface = Color.White,
+        onBackground = QrGlassTheme.text,
+        onSurface = QrGlassTheme.text
     )) {
-        Surface(modifier = Modifier.fillMaxSize(), color = Ink) {
+        QrGlassBackdrop(modifier = Modifier.fillMaxSize()) {
             if (splashVisible) {
                 Image(
                     painter = painterResource(R.drawable.qrcraft_starting_screen),
@@ -282,7 +283,7 @@ private fun QRCraftApp() {
                             QrType.entries.drop(2).forEach { type ->
                                 FilterChip(
                                     selected = selectedType == type,
-                                    onClick = { selectedType = type; qrBitmap = null; message = "Enter the details, then generate." },
+                                    onClick = { selectedType = type; qrBitmap = null; generatedPayload = null; message = "Enter the details, then generate." },
                                     label = { Text(type.label) }
                                 )
                             }
@@ -463,7 +464,7 @@ private fun QRCraftApp() {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(checked = includeLogo, onCheckedChange = { includeLogo = it; qrBitmap = null })
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("Add QRCraft logo", color = Color.White)
+                                Text("Add QRCraft logo", color = QrGlassTheme.text)
                                 Text("Centre logo with high error correction", color = Muted, fontSize = 11.sp)
                             }
                         }
@@ -522,7 +523,7 @@ private fun QRCraftApp() {
                                 },
                                 enabled = qrBitmap != null,
                                 modifier = Modifier.weight(1f),
-                                colors = ButtonDefaults.buttonColors(containerColor = Panel, contentColor = Color.White),
+                                colors = ButtonDefaults.buttonColors(containerColor = surfaceRaisedColor(), contentColor = QrGlassTheme.text),
                                 shape = RoundedCornerShape(12.dp)
                             ) { Text("Share") }
                         }
@@ -543,7 +544,7 @@ private fun QRCraftApp() {
                             },
                             enabled = qrBitmap != null && generatedPayload != null,
                             modifier = Modifier.fillMaxWidth()
-                        ) { Text("＋  Save to Gallery", color = QrGlassTheme.violet) }
+                        ) { Text("＋  Save to Gallery", color = QrGlassTheme.accent) }
                     }
                 }
 
