@@ -1043,7 +1043,7 @@ private fun restoreActionQrFields(type: QrType, payload: String): RestoredAction
                 if (key.isBlank()) null else key to java.net.URLDecoder.decode(value, Charsets.UTF_8.name())
             }.toMap()
             RestoredActionQrFields(
-                emailAddress = java.net.URLDecoder.decode(address, Charsets.UTF_8.name()),
+                emailAddress = java.net.URLDecoder.decode(address.replace("+", "%2B"), Charsets.UTF_8.name()),
                 emailSubject = query["subject"].orEmpty(),
                 emailBody = query["body"].orEmpty()
             )
