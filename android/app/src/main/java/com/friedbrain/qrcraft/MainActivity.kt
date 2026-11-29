@@ -125,6 +125,14 @@ private fun QRCraftApp() {
         }
     }
     var galleryEntries by remember { mutableStateOf(galleryRepository.list()) }
+    // Serialize every gallery mutation with its corresponding UI refresh so an older
+    // snapshot can never overwrite a newer rename, delete, or save result.
+    val galleryUiMutex = remember { Mutex() }
+    suspend fun refreshGalleryEntriesSerialized() {
+        galleryUiMutex.withLock {
+            galleryEntries = withContext(Dispatchers.IO) { galleryRepository.list() }
+        }
+    }
     var selectedDestination by remember { mutableStateOf(QrDestination.HOME) }
     var generatedPayload by remember { mutableStateOf<String?>(null) }
     var showWifiSaveConfirmation by remember { mutableStateOf(false) }
@@ -357,38 +365,42 @@ private fun QRCraftApp() {
                                     onRename = { id, title ->
                                         coroutineScope.launch {
                                             galleryStatus = "Renaming design…"
-                                            val (result, refreshedEntries) = withContext(Dispatchers.IO) {
-                                                val mutation = runCatching { galleryRepository.rename(id, title) }
-                                                val refreshed = runCatching { galleryRepository.list() }
-                                                mutation to refreshed
-                                            }
-                                            refreshedEntries.onSuccess { galleryEntries = it }
-                                            result.onSuccess {
-                                                galleryStatus = if (it != null) "Design renamed." else "Design not found."
-                                            }.onFailure {
-                                                galleryStatus = it.message ?: "Rename failed."
-                                            }
-                                            if (refreshedEntries.isFailure && result.isSuccess) {
-                                                galleryStatus = refreshedEntries.exceptionOrNull()?.message ?: "Could not refresh the gallery."
+                                            galleryUiMutex.withLock {
+                                                val (result, refreshedEntries) = withContext(Dispatchers.IO) {
+                                                    val mutation = runCatching { galleryRepository.rename(id, title) }
+                                                    val refreshed = runCatching { galleryRepository.list() }
+                                                    mutation to refreshed
+                                                }
+                                                refreshedEntries.onSuccess { galleryEntries = it }
+                                                result.onSuccess {
+                                                    galleryStatus = if (it != null) "Design renamed." else "Design not found."
+                                                }.onFailure {
+                                                    galleryStatus = it.message ?: "Rename failed."
+                                                }
+                                                if (refreshedEntries.isFailure && result.isSuccess) {
+                                                    galleryStatus = refreshedEntries.exceptionOrNull()?.message ?: "Could not refresh the gallery."
+                                                }
                                             }
                                         }
                                     },
                                     onDelete = { id ->
                                         coroutineScope.launch {
                                             galleryStatus = "Deleting design…"
-                                            val (result, refreshedEntries) = withContext(Dispatchers.IO) {
-                                                val mutation = runCatching { galleryRepository.delete(id) }
-                                                val refreshed = runCatching { galleryRepository.list() }
-                                                mutation to refreshed
-                                            }
-                                            refreshedEntries.onSuccess { galleryEntries = it }
-                                            result.onSuccess {
-                                                galleryStatus = if (it) "Design deleted from this device." else "Design not found."
-                                            }.onFailure {
-                                                galleryStatus = it.message ?: "Delete failed."
-                                            }
-                                            if (refreshedEntries.isFailure && result.isSuccess) {
-                                                galleryStatus = refreshedEntries.exceptionOrNull()?.message ?: "Could not refresh the gallery."
+                                            galleryUiMutex.withLock {
+                                                val (result, refreshedEntries) = withContext(Dispatchers.IO) {
+                                                    val mutation = runCatching { galleryRepository.delete(id) }
+                                                    val refreshed = runCatching { galleryRepository.list() }
+                                                    mutation to refreshed
+                                                }
+                                                refreshedEntries.onSuccess { galleryEntries = it }
+                                                result.onSuccess {
+                                                    galleryStatus = if (it) "Design deleted from this device." else "Design not found."
+                                                }.onFailure {
+                                                    galleryStatus = it.message ?: "Delete failed."
+                                                }
+                                                if (refreshedEntries.isFailure && result.isSuccess) {
+                                                    galleryStatus = refreshedEntries.exceptionOrNull()?.message ?: "Could not refresh the gallery."
+                                                }
                                             }
                                         }
                                     }
@@ -723,7 +735,7 @@ private fun QRCraftApp() {
                                         scope = coroutineScope,
                                         isSaving = isSavingToGallery,
                                         onSaving = { isSavingToGallery = it },
-                                        onSaved = { galleryEntries = galleryRepository.list(); message = "Saved to My Gallery." },
+                                        onSaved = { coroutineScope.launch { refreshGalleryEntriesSerialized(); message = "Saved to My Gallery." } },
                                         onError = { message = it }
                                     )
                                 }
@@ -778,7 +790,7 @@ private fun QRCraftApp() {
                         scope = coroutineScope,
                         isSaving = isSavingToGallery,
                         onSaving = { isSavingToGallery = it },
-                        onSaved = { galleryEntries = galleryRepository.list(); message = "Wi-Fi QR saved to this device." },
+                        onSaved = { coroutineScope.launch { refreshGalleryEntriesSerialized(); message = "Wi-Fi QR saved to this device." } },
                         onError = { message = it }
                     )
                 }) { Text("Save on this device") }
