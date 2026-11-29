@@ -243,6 +243,7 @@ class QrGalleryRepository(
         }
     }
 
+    @Synchronized
     fun save(
         entry: QrGalleryEntry,
         pngBytes: ByteArray,
@@ -298,6 +299,7 @@ class QrGalleryRepository(
         }
     }
 
+    @Synchronized
     fun rename(id: String, title: String): QrGalleryEntry? {
         val cleanTitle = title.trim()
         require(cleanTitle.isNotEmpty()) { "Name cannot be empty." }
@@ -309,6 +311,7 @@ class QrGalleryRepository(
         return renamed
     }
 
+    @Synchronized
     fun delete(id: String): Boolean {
         val entries = list()
         val target = entries.firstOrNull { it.id == id } ?: return false
@@ -348,13 +351,12 @@ class QrGalleryRepository(
         entry: QrGalleryEntry,
         bitmap: Bitmap,
         confirmSensitiveWifi: Boolean = false,
-        logoFile: File? = null
+        logoBytes: ByteArray? = null
     ): QrGalleryEntry {
         val bytes = java.io.ByteArrayOutputStream().use { output ->
             check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) { "Could not encode QR image." }
             output.toByteArray()
         }
-        val logoBytes = logoFile?.takeIf { it.isFile }?.readBytes()
         return save(entry, bytes, confirmSensitiveWifi, logoBytes)
     }
 
