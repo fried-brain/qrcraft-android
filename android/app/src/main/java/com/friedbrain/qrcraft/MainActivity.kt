@@ -123,6 +123,7 @@ private fun QRCraftApp() {
     var selectedDestination by remember { mutableStateOf(QrDestination.HOME) }
     var generatedPayload by remember { mutableStateOf<String?>(null) }
     var showWifiSaveConfirmation by remember { mutableStateOf(false) }
+    var isSavingToGallery by remember { mutableStateOf(false) }
     var galleryStatus by remember { mutableStateOf("") }
     var homeStatusMessage by remember { mutableStateOf("") }
     var selectedType by remember { mutableStateOf(QrType.URL) }
@@ -689,12 +690,14 @@ private fun QRCraftApp() {
                                         selectedPaletteIndex, selectedModuleStyle, exportSize, includeLogo, customLogoFile,
                                         confirmSensitiveWifi = false,
                                         scope = coroutineScope,
+                                        isSaving = isSavingToGallery,
+                                        onSaving = { isSavingToGallery = it },
                                         onSaved = { galleryEntries = galleryRepository.list(); message = "Saved to My Gallery." },
                                         onError = { message = it }
                                     )
                                 }
                             },
-                            enabled = qrBitmap != null && generatedPayload != null,
+                            enabled = qrBitmap != null && generatedPayload != null && !isSavingToGallery,
                             modifier = Modifier.fillMaxWidth()
                         ) { Text("＋  Save to Gallery", color = QrGlassTheme.accent) }
                     }
@@ -742,6 +745,8 @@ private fun QRCraftApp() {
                         selectedPaletteIndex, selectedModuleStyle, exportSize, includeLogo, customLogoFile,
                         confirmSensitiveWifi = true,
                         scope = coroutineScope,
+                        isSaving = isSavingToGallery,
+                        onSaving = { isSavingToGallery = it },
                         onSaved = { galleryEntries = galleryRepository.list(); message = "Wi-Fi QR saved to this device." },
                         onError = { message = it }
                     )
@@ -800,9 +805,12 @@ private fun saveGeneratedQrToGallery(
     customLogoFile: File?,
     confirmSensitiveWifi: Boolean,
     scope: CoroutineScope,
+    isSaving: Boolean,
+    onSaving: (Boolean) -> Unit,
     onSaved: () -> Unit,
     onError: (String) -> Unit
 ) {
+    if (isSaving) return
     if (bitmap == null || payload.isNullOrBlank()) {
         onError("Generate a QR code before saving.")
         return
@@ -827,13 +835,18 @@ private fun saveGeneratedQrToGallery(
         createdAt = now,
         updatedAt = now
     )
+    onSaving(true)
     scope.launch {
         onError("Saving QR to your gallery…")
-        val result = withContext(Dispatchers.IO) {
-            runCatching { repository.saveBitmap(entry, bitmap, confirmSensitiveWifi, customLogoFile?.takeIf { includeLogo }) }
+        try {
+            val result = withContext(Dispatchers.IO) {
+                runCatching { repository.saveBitmap(entry, bitmap, confirmSensitiveWifi, customLogoFile?.takeIf { includeLogo }) }
+            }
+            result.onSuccess { onSaved() }
+                .onFailure { onError(it.message ?: "Could not save this QR design.") }
+        } finally {
+            onSaving(false)
         }
-        result.onSuccess { onSaved() }
-            .onFailure { onError(it.message ?: "Could not save this QR design.") }
     }
 }
 
