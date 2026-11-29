@@ -355,16 +355,42 @@ private fun QRCraftApp() {
                                         }
                                     },
                                     onRename = { id, title ->
-                                        runCatching { galleryRepository.rename(id, title) }
-                                            .onSuccess { galleryStatus = if (it != null) "Design renamed." else "Design not found." }
-                                            .onFailure { galleryStatus = it.message ?: "Rename failed." }
-                                        galleryEntries = galleryRepository.list()
+                                        coroutineScope.launch {
+                                            galleryStatus = "Renaming design…"
+                                            val (result, refreshedEntries) = withContext(Dispatchers.IO) {
+                                                val mutation = runCatching { galleryRepository.rename(id, title) }
+                                                val refreshed = runCatching { galleryRepository.list() }
+                                                mutation to refreshed
+                                            }
+                                            refreshedEntries.onSuccess { galleryEntries = it }
+                                            result.onSuccess {
+                                                galleryStatus = if (it != null) "Design renamed." else "Design not found."
+                                            }.onFailure {
+                                                galleryStatus = it.message ?: "Rename failed."
+                                            }
+                                            if (refreshedEntries.isFailure && result.isSuccess) {
+                                                galleryStatus = refreshedEntries.exceptionOrNull()?.message ?: "Could not refresh the gallery."
+                                            }
+                                        }
                                     },
                                     onDelete = { id ->
-                                        runCatching { galleryRepository.delete(id) }
-                                            .onSuccess { galleryStatus = if (it == true) "Design deleted from this device." else "Design not found." }
-                                            .onFailure { galleryStatus = it.message ?: "Delete failed." }
-                                        galleryEntries = galleryRepository.list()
+                                        coroutineScope.launch {
+                                            galleryStatus = "Deleting design…"
+                                            val (result, refreshedEntries) = withContext(Dispatchers.IO) {
+                                                val mutation = runCatching { galleryRepository.delete(id) }
+                                                val refreshed = runCatching { galleryRepository.list() }
+                                                mutation to refreshed
+                                            }
+                                            refreshedEntries.onSuccess { galleryEntries = it }
+                                            result.onSuccess {
+                                                galleryStatus = if (it) "Design deleted from this device." else "Design not found."
+                                            }.onFailure {
+                                                galleryStatus = it.message ?: "Delete failed."
+                                            }
+                                            if (refreshedEntries.isFailure && result.isSuccess) {
+                                                galleryStatus = refreshedEntries.exceptionOrNull()?.message ?: "Could not refresh the gallery."
+                                            }
+                                        }
                                     }
                                 )
                             }
