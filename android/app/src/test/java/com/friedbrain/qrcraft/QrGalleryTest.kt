@@ -68,6 +68,11 @@ class QrGalleryTest {
         assertEquals(saved, repository.list().single())
     }
 
+    private class TestGalleryCrypto : QrGalleryCrypto {
+        override fun encrypt(plainBytes: ByteArray): ByteArray = plainBytes.map { (it.toInt() xor 0x5a).toByte() }.toByteArray()
+        override fun decrypt(encryptedBytes: ByteArray): ByteArray = encrypt(encryptedBytes)
+    }
+
     @Test fun wifiSaveRequiresExplicitConfirmationAndDoesNotStorePasswordField() {
         val store = MemoryMetadataStore()
         val repository = QrGalleryRepository(temporaryFolder.newFolder("wifi"), store)
@@ -79,6 +84,18 @@ class QrGalleryTest {
         val json = org.json.JSONArray(store.value).getJSONObject(0)
         assertFalse(json.has("wifiPassword"))
         assertTrue(saved.payload.contains("secret123"))
+    }
+
+    @Test fun wifiQrImageIsEncryptedAtRestAndDecryptsForGallery() {
+        val directory = temporaryFolder.newFolder("encrypted-wifi")
+        val repository = QrGalleryRepository(directory, MemoryMetadataStore(), TestGalleryCrypto())
+        val png = "PNG:WIFI:T:WPA;S:Home;P:secret123;;".toByteArray()
+        val saved = repository.save(entry(QrType.WIFI), png, confirmSensitiveWifi = true)
+        val stored = File(directory, saved.imageFileName).readBytes()
+        assertTrue(saved.imageEncrypted)
+        assertTrue(saved.imageFileName.endsWith(".enc"))
+        assertFalse(stored.contentEquals(png))
+        assertArrayEquals(png, repository.loadPng(saved))
     }
 
     @Test fun renameValidatesTitleAndUpdatesEntry() {
