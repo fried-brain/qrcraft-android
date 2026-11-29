@@ -147,6 +147,12 @@ private fun QRCraftApp() {
     var contactName by remember { mutableStateOf("") }
     var contactPhone by remember { mutableStateOf("") }
     var contactEmail by remember { mutableStateOf("") }
+    var emailAddress by remember { mutableStateOf("") }
+    var emailSubject by remember { mutableStateOf("") }
+    var emailBody by remember { mutableStateOf("") }
+    var phoneNumber by remember { mutableStateOf("") }
+    var smsNumber by remember { mutableStateOf("") }
+    var smsMessage by remember { mutableStateOf("") }
     var qrBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var message by remember { mutableStateOf("Choose a QR type and enter its details.") }
     var showScanner by remember { mutableStateOf(false) }
@@ -174,7 +180,13 @@ private fun QRCraftApp() {
             wifiSecurity = wifiSecurity,
             contactName = contactName,
             contactPhone = contactPhone,
-            contactEmail = contactEmail
+            contactEmail = contactEmail,
+            emailAddress = emailAddress,
+            emailSubject = emailSubject,
+            emailBody = emailBody,
+            phoneNumber = phoneNumber,
+            smsNumber = smsNumber,
+            smsMessage = smsMessage
         )
     )
     val logoImportLock = remember { Mutex() }
@@ -192,6 +204,13 @@ private fun QRCraftApp() {
         contactName = restored.contactName
         contactPhone = restored.contactPhone
         contactEmail = restored.contactEmail
+        val actionFields = restoreActionQrFields(entry.type, entry.payload)
+        emailAddress = actionFields.emailAddress
+        emailSubject = actionFields.emailSubject
+        emailBody = actionFields.emailBody
+        phoneNumber = actionFields.phoneNumber
+        smsNumber = actionFields.smsNumber
+        smsMessage = actionFields.smsMessage
         selectedPaletteIndex = entry.paletteIndex
         selectedModuleStyle = entry.moduleStyle
         exportSize = entry.exportSize
@@ -438,31 +457,25 @@ private fun QRCraftApp() {
 
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("Create a QR code", fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                    Text("Four formats. Private, fast and offline.", color = Muted, fontSize = 14.sp)
+                    Text("Seven formats. Private, fast and offline.", color = Muted, fontSize = 14.sp)
                 }
 
                 Card(modifier = Modifier.fillMaxWidth().border(1.dp, QrGlassTheme.border, RoundedCornerShape(22.dp)), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(22.dp)) {
                     Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("QR TYPE", color = Violet, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-                        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                            QrType.entries.take(2).forEach { type ->
-                                FilterChip(
-                                    selected = selectedType == type,
-                                    onClick = { selectedType = type; qrBitmap = null; generatedPayload = null; message = "Enter the details, then generate." },
-                                    label = { Text(type.label) }
-                                )
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            QrType.entries.chunked(2).forEach { types ->
+                                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                    types.forEach { type ->
+                                        FilterChip(
+                                            selected = selectedType == type,
+                                            onClick = { selectedType = type; qrBitmap = null; generatedPayload = null; message = "Enter the details, then generate." },
+                                            label = { Text(type.label) }
+                                        )
+                                    }
+                                }
                             }
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                            QrType.entries.drop(2).forEach { type ->
-                                FilterChip(
-                                    selected = selectedType == type,
-                                    onClick = { selectedType = type; qrBitmap = null; generatedPayload = null; message = "Enter the details, then generate." },
-                                    label = { Text(type.label) }
-                                )
-                            }
-                        }
-
                         Text("CONTENT", color = Violet, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                         when (selectedType) {
                             QrType.URL -> OutlinedTextField(
@@ -541,7 +554,19 @@ private fun QRCraftApp() {
                                 )
                                 Text("Enter a name and at least a phone number or email.", color = Muted, fontSize = 12.sp)
                             }
+                            QrType.EMAIL -> {
+                                OutlinedTextField(value = emailAddress, onValueChange = { emailAddress = it; qrBitmap = null; generatedPayload = null }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Recipient email") }, isError = emailAddress.isNotBlank() && fieldErrors.containsKey("emailAddress"), supportingText = { fieldErrors["emailAddress"]?.let { Text(it) } }, shape = RoundedCornerShape(14.dp))
+                                OutlinedTextField(value = emailSubject, onValueChange = { emailSubject = it; qrBitmap = null; generatedPayload = null }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Subject (optional)") }, isError = fieldErrors.containsKey("emailSubject"), supportingText = { fieldErrors["emailSubject"]?.let { Text(it) } }, shape = RoundedCornerShape(14.dp))
+                                OutlinedTextField(value = emailBody, onValueChange = { emailBody = it; qrBitmap = null; generatedPayload = null }, modifier = Modifier.fillMaxWidth(), minLines = 3, label = { Text("Message (optional)") }, isError = fieldErrors.containsKey("emailBody"), supportingText = { fieldErrors["emailBody"]?.let { Text(it) } }, shape = RoundedCornerShape(14.dp))
+                            }
+                            QrType.PHONE -> OutlinedTextField(value = phoneNumber, onValueChange = { phoneNumber = it; qrBitmap = null; generatedPayload = null }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Phone number") }, isError = phoneNumber.isNotBlank() && fieldErrors.containsKey("phoneNumber"), supportingText = { fieldErrors["phoneNumber"]?.let { Text(it) } }, shape = RoundedCornerShape(14.dp))
+                            QrType.SMS -> {
+                                OutlinedTextField(value = smsNumber, onValueChange = { smsNumber = it; qrBitmap = null; generatedPayload = null }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Phone number") }, isError = smsNumber.isNotBlank() && fieldErrors.containsKey("smsNumber"), supportingText = { fieldErrors["smsNumber"]?.let { Text(it) } }, shape = RoundedCornerShape(14.dp))
+                                OutlinedTextField(value = smsMessage, onValueChange = { smsMessage = it; qrBitmap = null; generatedPayload = null }, modifier = Modifier.fillMaxWidth(), minLines = 3, label = { Text("SMS message (optional)") }, isError = fieldErrors.containsKey("smsMessage"), supportingText = { fieldErrors["smsMessage"]?.let { Text(it) } }, shape = RoundedCornerShape(14.dp))
+                            }
+                            }
                         }
+                    }
 
                 Card(modifier = Modifier.fillMaxWidth().border(1.dp, QrGlassTheme.border, RoundedCornerShape(22.dp)), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(22.dp)) {
                     Column(modifier = Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -632,7 +657,13 @@ private fun QRCraftApp() {
                                         wifiSecurity = wifiSecurity,
                                         contactName = contactName,
                                         contactPhone = contactPhone,
-                                        contactEmail = contactEmail
+                                        contactEmail = contactEmail,
+                                        emailAddress = emailAddress,
+                                        emailSubject = emailSubject,
+                                        emailBody = emailBody,
+                                        phoneNumber = phoneNumber,
+                                        smsNumber = smsNumber,
+                                        smsMessage = smsMessage
                                     )
                                 )
                                 if (payload == null) {
@@ -758,13 +789,11 @@ private fun QRCraftApp() {
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("100% on-device generation", color = Muted, fontSize = 11.sp)
-                    Text("QRCraft • v0.6", color = Muted, fontSize = 11.sp)
+                    Text("QRCraft • v0.7", color = Muted, fontSize = 11.sp)
                 }
                 Spacer(Modifier.height(8.dp))
                             }
                         }
-                        }
-                    }
                     QrBottomNavigation(
                         selected = selectedDestination,
                         onSelect = { selectedDestination = it }
@@ -991,4 +1020,40 @@ private fun createQrBitmap(
         }
         bitmap
     }.getOrNull()
+}
+
+private data class RestoredActionQrFields(
+    val emailAddress: String = "",
+    val emailSubject: String = "",
+    val emailBody: String = "",
+    val phoneNumber: String = "",
+    val smsNumber: String = "",
+    val smsMessage: String = ""
+)
+
+private fun restoreActionQrFields(type: QrType, payload: String): RestoredActionQrFields {
+    return when (type) {
+        QrType.EMAIL -> {
+            val uri = runCatching { java.net.URI(payload) }.getOrNull()
+            val specificPart = uri?.rawSchemeSpecificPart.orEmpty()
+            val address = specificPart.substringBefore("?")
+            val queryString = specificPart.substringAfter("?", "")
+            val query = queryString.split("&").mapNotNull { part ->
+                val key = part.substringBefore("=", "")
+                val value = part.substringAfter("=", "")
+                if (key.isBlank()) null else key to java.net.URLDecoder.decode(value, Charsets.UTF_8.name())
+            }.toMap()
+            RestoredActionQrFields(
+                emailAddress = java.net.URLDecoder.decode(address.replace("+", "%2B"), Charsets.UTF_8.name()),
+                emailSubject = query["subject"].orEmpty(),
+                emailBody = query["body"].orEmpty()
+            )
+        }
+        QrType.PHONE -> RestoredActionQrFields(phoneNumber = payload.removePrefix("tel:"))
+        QrType.SMS -> {
+            val content = payload.removePrefix("SMSTO:")
+            RestoredActionQrFields(smsNumber = content.substringBefore(":"), smsMessage = content.substringAfter(":", ""))
+        }
+        else -> RestoredActionQrFields()
+    }
 }

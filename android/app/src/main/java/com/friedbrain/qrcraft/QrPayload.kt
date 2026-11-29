@@ -6,7 +6,10 @@ enum class QrType(val label: String) {
     URL("URL"),
     TEXT("Text"),
     WIFI("Wi-Fi"),
-    CONTACT("Contact")
+    CONTACT("Contact"),
+    EMAIL("Email"),
+    PHONE("Phone"),
+    SMS("SMS")
 }
 
 data class QrInput(
@@ -17,7 +20,13 @@ data class QrInput(
     val wifiSecurity: String = "WPA",
     val contactName: String = "",
     val contactPhone: String = "",
-    val contactEmail: String = ""
+    val contactEmail: String = "",
+    val emailAddress: String = "",
+    val emailSubject: String = "",
+    val emailBody: String = "",
+    val phoneNumber: String = "",
+    val smsNumber: String = "",
+    val smsMessage: String = ""
 )
 
 fun buildQrPayload(input: QrInput): String? {
@@ -48,6 +57,19 @@ fun buildQrPayload(input: QrInput): String? {
                 append("END:VCARD")
             }
         }
+        QrType.EMAIL -> {
+            val address = input.emailAddress.trim()
+            val query = buildList {
+                if (input.emailSubject.isNotBlank()) add("subject=${encodeMailComponent(input.emailSubject.trim())}")
+                if (input.emailBody.isNotBlank()) add("body=${encodeMailComponent(input.emailBody.trim())}")
+            }.joinToString("&")
+            "mailto:$address" + if (query.isNotEmpty()) "?$query" else ""
+        }
+        QrType.PHONE -> "tel:${input.phoneNumber.filter { it.isDigit() || it == '+' }}"
+        QrType.SMS -> {
+            val number = input.smsNumber.filter { it.isDigit() || it == '+' }
+            "SMSTO:$number:${input.smsMessage.trim()}"
+        }
     }
 }
 
@@ -57,6 +79,9 @@ private fun escapeWifi(value: String): String = buildString {
         append(character)
     }
 }
+
+private fun encodeMailComponent(value: String): String =
+    java.net.URLEncoder.encode(value, Charsets.UTF_8.name()).replace("+", "%20")
 
 private fun escapeVCard(value: String): String = value
     .replace("\\", "\\\\")
@@ -125,6 +150,18 @@ fun validateQrInput(input: QrInput): Map<String, String> {
             if (email.isNotEmpty() && !isValidEmailAddress(email)) {
                 errors["contactEmail"] = "Enter a valid email address."
             }
+        }
+        QrType.EMAIL -> {
+            if (!isValidEmailAddress(input.emailAddress.trim())) errors["emailAddress"] = "Enter a valid email address."
+            if (input.emailSubject.length > 200) errors["emailSubject"] = "Subject must be 200 characters or fewer."
+            if (input.emailBody.toByteArray(Charsets.UTF_8).size > 1000) errors["emailBody"] = "Message must be 1,000 UTF-8 bytes or fewer."
+        }
+        QrType.PHONE -> if (!isValidPhoneNumber(input.phoneNumber.trim())) {
+            errors["phoneNumber"] = "Enter a valid phone number with 7–15 digits."
+        }
+        QrType.SMS -> {
+            if (!isValidPhoneNumber(input.smsNumber.trim())) errors["smsNumber"] = "Enter a valid phone number with 7–15 digits."
+            if (input.smsMessage.toByteArray(Charsets.UTF_8).size > 1000) errors["smsMessage"] = "Message must be 1,000 UTF-8 bytes or fewer."
         }
     }
     return errors

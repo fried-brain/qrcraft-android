@@ -156,4 +156,37 @@ class QrGenerationTest {
         assertTrue(dotRadius > roundedRadius)
     }
 
+
+    @Test
+    fun emailPayloadEncodesSubjectAndBody() {
+        assertEquals("mailto:aman@example.com?subject=Hello%20there&body=Meet%20at%2010%3A00",
+            buildQrPayload(QrInput(QrType.EMAIL, emailAddress = "aman@example.com", emailSubject = "Hello there", emailBody = "Meet at 10:00")))
+    }
+
+    @Test
+    fun emailRejectsInvalidAddress() {
+        assertTrue(validateQrInput(QrInput(QrType.EMAIL, emailAddress = "not-an-email")).containsKey("emailAddress"))
+    }
+
+    @Test
+    fun phonePayloadKeepsInternationalPrefix() {
+        assertEquals("tel:+919876543210", buildQrPayload(QrInput(QrType.PHONE, phoneNumber = "+91 98765 43210")))
+    }
+
+    @Test
+    fun phoneRejectsInvalidNumber() {
+        assertNull(buildQrPayload(QrInput(QrType.PHONE, phoneNumber = "123")))
+    }
+
+    @Test
+    fun smsPayloadContainsNumberAndMessage() {
+        assertEquals("SMSTO:+919876543210:Hello there",
+            buildQrPayload(QrInput(QrType.SMS, smsNumber = "+91 98765 43210", smsMessage = "Hello there")))
+    }
+
+    @Test
+    fun smsRejectsInvalidNumberAndOversizedMessage() {
+        assertTrue(validateQrInput(QrInput(QrType.SMS, smsNumber = "123")).containsKey("smsNumber"))
+        assertTrue(validateQrInput(QrInput(QrType.SMS, smsNumber = "9876543210", smsMessage = "x".repeat(1001))).containsKey("smsMessage"))
+    }
 }
