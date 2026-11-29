@@ -166,7 +166,7 @@ private fun QRCraftApp() {
     )
     val logoImportLock = remember { Mutex() }
     fun openSavedDesign(entry: QrGalleryEntry, restored: RestoredGalleryDesign, onFailure: (String) -> Unit) {
-        val logoCopy = runCatching { galleryRepository.loadLogo(entry)?.let { createEditorLogoWorkingCopy(it, context.filesDir) } }
+        val logoCopy = runCatching { galleryRepository.loadLogoBytes(entry)?.let { createEditorLogoWorkingCopy(it, context.filesDir) } }
         if (logoCopy.isFailure) {
             onFailure(logoCopy.exceptionOrNull()?.message ?: "Could not restore the saved logo.")
             return
