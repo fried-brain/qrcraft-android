@@ -83,6 +83,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -108,10 +109,12 @@ private val Muted = QrGlassTheme.muted
 private fun QRCraftApp() {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
+    val galleryCrypto = remember { AndroidKeystoreQrGalleryCrypto() }
     val galleryRepository = remember {
         QrGalleryRepository(
             File(context.filesDir, "qr_gallery"),
-            SharedPreferencesQrGalleryMetadataStore(context)
+            SharedPreferencesQrGalleryMetadataStore(context, galleryCrypto),
+            galleryCrypto
         )
     }
     var galleryEntries by remember { mutableStateOf(galleryRepository.list()) }
@@ -141,6 +144,8 @@ private fun QRCraftApp() {
     }
     var exportSize by remember { mutableStateOf(1024) }
     LaunchedEffect(Unit) {
+        // Remove only editor-owned temporary copies left by a previous process.
+        context.filesDir.listFiles { file -> file.name.startsWith("qrcraft_editor_logo_") }?.forEach { it.delete() }
         delay(1200)
         splashVisible = false
     }
@@ -175,6 +180,7 @@ private fun QRCraftApp() {
         selectedModuleStyle = entry.moduleStyle
         exportSize = entry.exportSize
         includeLogo = entry.includeLogo
+        customLogoFile?.takeIf { it.name.startsWith("qrcraft_editor_logo_") }?.delete()
         customLogoFile = logoCopy.getOrNull()
         generatedPayload = entry.payload
         qrBitmap = restored.bitmap
@@ -298,9 +304,7 @@ private fun QRCraftApp() {
                                 QrHomeScreen(
                                     recentEntries = galleryEntries,
                                     imageFor = { entry ->
-                                        galleryRepository.loadPng(entry)?.let { bytes ->
-                                            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                                        }
+                                        galleryRepository.loadPng(entry)?.let(::decodeQrThumbnail)
                                     },
                                     onCreate = { selectedDestination = QrDestination.CREATE },
                                     onScan = { showScanner = true },
@@ -328,9 +332,7 @@ private fun QRCraftApp() {
                                 QrGalleryScreen(
                                     entries = galleryEntries,
                                     imageFor = { entry ->
-                                        galleryRepository.loadPng(entry)?.let { bytes ->
-                                            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                                        }
+                                        galleryRepository.loadPng(entry)?.let(::decodeQrThumbnail)
                                     },
                                     onOpen = { entry ->
                                         val restored = restoreGalleryEntry(entry, galleryRepository)
@@ -556,7 +558,7 @@ private fun QRCraftApp() {
                             }
                             if (customLogoFile != null) {
                                 TextButton(onClick = {
-                                    customLogoFile?.delete()
+                                    customLogoFile?.takeIf { it.name.startsWith("qrcraft_editor_logo_") || it.name == "custom_qr_logo.png" }?.delete()
                                     customLogoFile = null
                                     qrBitmap = null
                                     message = "Using the default QRCraft logo."
@@ -680,6 +682,7 @@ private fun QRCraftApp() {
                                         text, wifiName, wifiSecurity, contactName, contactPhone, contactEmail,
                                         selectedPaletteIndex, selectedModuleStyle, exportSize, includeLogo, customLogoFile,
                                         confirmSensitiveWifi = false,
+                                        scope = coroutineScope,
                                         onSaved = { galleryEntries = galleryRepository.list(); message = "Saved to My Gallery." },
                                         onError = { message = it }
                                     )
@@ -732,6 +735,7 @@ private fun QRCraftApp() {
                         text, wifiName, wifiSecurity, contactName, contactPhone, contactEmail,
                         selectedPaletteIndex, selectedModuleStyle, exportSize, includeLogo, customLogoFile,
                         confirmSensitiveWifi = true,
+                        scope = coroutineScope,
                         onSaved = { galleryEntries = galleryRepository.list(); message = "Wi-Fi QR saved to this device." },
                         onError = { message = it }
                     )
@@ -789,6 +793,7 @@ private fun saveGeneratedQrToGallery(
     includeLogo: Boolean,
     customLogoFile: File?,
     confirmSensitiveWifi: Boolean,
+    scope: CoroutineScope,
     onSaved: () -> Unit,
     onError: (String) -> Unit
 ) {
@@ -816,9 +821,14 @@ private fun saveGeneratedQrToGallery(
         createdAt = now,
         updatedAt = now
     )
-    runCatching { repository.saveBitmap(entry, bitmap, confirmSensitiveWifi, customLogoFile?.takeIf { includeLogo }) }
-        .onSuccess { onSaved() }
-        .onFailure { onError(it.message ?: "Could not save this QR design.") }
+    scope.launch {
+        onError("Saving QR to your gallery…")
+        val result = withContext(Dispatchers.IO) {
+            runCatching { repository.saveBitmap(entry, bitmap, confirmSensitiveWifi, customLogoFile?.takeIf { includeLogo }) }
+        }
+        result.onSuccess { onSaved() }
+            .onFailure { onError(it.message ?: "Could not save this QR design.") }
+    }
 }
 
 private fun createQrBitmap(
