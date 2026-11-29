@@ -1036,8 +1036,10 @@ private fun restoreActionQrFields(type: QrType, payload: String): RestoredAction
     return when (type) {
         QrType.EMAIL -> {
             val uri = runCatching { java.net.URI(payload) }.getOrNull()
-            val address = uri?.rawSchemeSpecificPart?.substringBefore("?").orEmpty()
-            val query = uri?.rawQuery.orEmpty().split("&").mapNotNull { part ->
+            val specificPart = uri?.rawSchemeSpecificPart.orEmpty()
+            val address = specificPart.substringBefore("?")
+            val queryString = specificPart.substringAfter("?", "")
+            val query = queryString.split("&").mapNotNull { part ->
                 val key = part.substringBefore("=", "")
                 val value = part.substringAfter("=", "")
                 if (key.isBlank()) null else key to java.net.URLDecoder.decode(value, Charsets.UTF_8.name())
