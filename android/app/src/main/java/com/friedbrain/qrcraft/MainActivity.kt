@@ -118,7 +118,12 @@ private fun QRCraftApp() {
             galleryCrypto
         )
     }
-    val galleryThumbnailCache = remember { LruCache<String, Bitmap>(4 * 1024) }
+    val galleryThumbnailCache = remember {
+        object : LruCache<String, Bitmap>(4 * 1024) {
+            override fun sizeOf(key: String, value: Bitmap): Int =
+                (value.byteCount / 1024).coerceAtLeast(1)
+        }
+    }
     var galleryEntries by remember { mutableStateOf(galleryRepository.list()) }
     var selectedDestination by remember { mutableStateOf(QrDestination.HOME) }
     var generatedPayload by remember { mutableStateOf<String?>(null) }
@@ -835,12 +840,20 @@ private fun saveGeneratedQrToGallery(
         createdAt = now,
         updatedAt = now
     )
+    // Snapshot the selected logo before launching background work. The editor may
+    // replace/delete its temporary file while the gallery save is still running.
+    val logoBytes = if (includeLogo && customLogoFile != null) {
+        runCatching { customLogoFile.readBytes() }.getOrElse {
+            onError(it.message ?: "Could not read the selected logo.")
+            return
+        }
+    } else null
     onSaving(true)
     scope.launch {
         onError("Saving QR to your gallery…")
         try {
             val result = withContext(Dispatchers.IO) {
-                runCatching { repository.saveBitmap(entry, bitmap, confirmSensitiveWifi, customLogoFile?.takeIf { includeLogo }) }
+                runCatching { repository.saveBitmap(entry, bitmap, confirmSensitiveWifi, logoBytes) }
             }
             result.onSuccess { onSaved() }
                 .onFailure { onError(it.message ?: "Could not save this QR design.") }
