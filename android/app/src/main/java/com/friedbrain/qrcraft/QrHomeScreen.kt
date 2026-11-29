@@ -14,6 +14,9 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -27,7 +30,7 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun QrHomeScreen(
     recentEntries: List<QrGalleryEntry>,
-    imageFor: (QrGalleryEntry) -> Bitmap?,
+    imageFor: suspend (QrGalleryEntry) -> Bitmap?,
     onCreate: () -> Unit,
     onScan: () -> Unit,
     onGallery: () -> Unit,
@@ -100,7 +103,10 @@ fun QrHomeScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        imageFor(entry)?.let { bitmap ->
+                        val thumbnail by produceState<Bitmap?>(initialValue = null, key1 = entry.id, key2 = entry.updatedAt) {
+                            value = withContext(Dispatchers.IO) { imageFor(entry) }
+                        }
+                        thumbnail?.let { bitmap ->
                             Image(
                                 bitmap = bitmap.asImageBitmap(),
                                 contentDescription = null,
