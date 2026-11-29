@@ -168,7 +168,7 @@ class QrGalleryTest {
 
     @Test fun deletingEditorWorkingCopyDoesNotDeleteGalleryOwnedLogo() {
         val directory = temporaryFolder.newFolder("gallery-owned-logo")
-        val repository = QrGalleryRepository(directory, MemoryMetadataStore())
+        val repository = QrGalleryRepository(directory, MemoryMetadataStore(), TestGalleryCrypto())
         val logo = File(temporaryFolder.root, "saved-design-logo.png").apply { writeBytes(byteArrayOf(4, 5, 6)) }
         val saved = repository.save(entry(), byteArrayOf(1, 2, 3), logoBytes = logo.readBytes())
         val galleryOwnedLogo = File(directory, saved.logoFileName!!)
