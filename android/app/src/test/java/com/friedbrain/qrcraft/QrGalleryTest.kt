@@ -98,6 +98,28 @@ class QrGalleryTest {
         assertArrayEquals(png, repository.loadPng(saved))
     }
 
+    @Test fun legacyWifiGalleryImageIsMigratedToEncryptedStorage() {
+        val directory = temporaryFolder.newFolder("legacy-wifi")
+        val store = MemoryMetadataStore()
+        val originalPng = "legacy WIFI QR image".toByteArray()
+        val oldName = "qr-12345678-1234-1234-1234-123456789abc.png"
+        File(directory, oldName).writeBytes(originalPng)
+        val legacy = entry(QrType.WIFI).copy(
+            id = "12345678-1234-1234-1234-123456789abc",
+            imageFileName = oldName,
+            imageEncrypted = false
+        )
+        store.value = QrGalleryRepository.encodeEntries(listOf(legacy))
+        val repository = QrGalleryRepository(directory, store, TestGalleryCrypto())
+
+        val migrated = repository.list().single()
+        assertTrue(migrated.imageEncrypted)
+        assertTrue(migrated.imageFileName.endsWith(".enc"))
+        assertFalse(File(directory, oldName).exists())
+        assertFalse(File(directory, migrated.imageFileName).readBytes().contentEquals(originalPng))
+        assertArrayEquals(originalPng, repository.loadPng(migrated))
+    }
+
     @Test fun renameValidatesTitleAndUpdatesEntry() {
         val repository = QrGalleryRepository(temporaryFolder.newFolder("rename"), MemoryMetadataStore())
         val saved = repository.save(entry(), byteArrayOf(1))
