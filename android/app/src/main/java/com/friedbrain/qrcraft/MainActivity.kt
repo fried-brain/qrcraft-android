@@ -661,7 +661,13 @@ private fun QRCraftApp() {
                                         wifiSecurity = wifiSecurity,
                                         contactName = contactName,
                                         contactPhone = contactPhone,
-                                        contactEmail = contactEmail
+                                        contactEmail = contactEmail,
+                                        emailAddress = emailAddress,
+                                        emailSubject = emailSubject,
+                                        emailBody = emailBody,
+                                        phoneNumber = phoneNumber,
+                                        smsNumber = smsNumber,
+                                        smsMessage = smsMessage
                                     )
                                 )
                                 if (payload == null) {
@@ -1020,4 +1026,38 @@ private fun createQrBitmap(
         }
         bitmap
     }.getOrNull()
+}
+
+private data class RestoredActionQrFields(
+    val emailAddress: String = "",
+    val emailSubject: String = "",
+    val emailBody: String = "",
+    val phoneNumber: String = "",
+    val smsNumber: String = "",
+    val smsMessage: String = ""
+)
+
+private fun restoreActionQrFields(type: QrType, payload: String): RestoredActionQrFields {
+    return when (type) {
+        QrType.EMAIL -> {
+            val uri = runCatching { java.net.URI(payload) }.getOrNull()
+            val address = uri?.rawSchemeSpecificPart?.substringBefore("?").orEmpty()
+            val query = uri?.rawQuery.orEmpty().split("&").mapNotNull { part ->
+                val key = part.substringBefore("=", "")
+                val value = part.substringAfter("=", "")
+                if (key.isBlank()) null else key to java.net.URLDecoder.decode(value, Charsets.UTF_8.name())
+            }.toMap()
+            RestoredActionQrFields(
+                emailAddress = java.net.URLDecoder.decode(address, Charsets.UTF_8.name()),
+                emailSubject = query["subject"].orEmpty(),
+                emailBody = query["body"].orEmpty()
+            )
+        }
+        QrType.PHONE -> RestoredActionQrFields(phoneNumber = payload.removePrefix("tel:"))
+        QrType.SMS -> {
+            val content = payload.removePrefix("SMSTO:")
+            RestoredActionQrFields(smsNumber = content.substringBefore(":"), smsMessage = content.substringAfter(":", ""))
+        }
+        else -> RestoredActionQrFields()
+    }
 }
