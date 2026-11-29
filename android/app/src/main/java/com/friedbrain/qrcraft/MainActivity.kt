@@ -457,29 +457,25 @@ private fun QRCraftApp() {
 
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("Create a QR code", fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                    Text("Four formats. Private, fast and offline.", color = Muted, fontSize = 14.sp)
+                    Text("Seven formats. Private, fast and offline.", color = Muted, fontSize = 14.sp)
                 }
 
                 Card(modifier = Modifier.fillMaxWidth().border(1.dp, QrGlassTheme.border, RoundedCornerShape(22.dp)), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(22.dp)) {
                     Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("QR TYPE", color = Violet, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-                        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                            QrType.entries.take(2).forEach { type ->
-                                FilterChip(
-                                    selected = selectedType == type,
-                                    onClick = { selectedType = type; qrBitmap = null; generatedPayload = null; message = "Enter the details, then generate." },
-                                    label = { Text(type.label) }
-                                )
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            QrType.entries.chunked(2).forEach { types ->
+                                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                    types.forEach { type ->
+                                        FilterChip(
+                                            selected = selectedType == type,
+                                            onClick = { selectedType = type; qrBitmap = null; generatedPayload = null; message = "Enter the details, then generate." },
+                                            label = { Text(type.label) }
+                                        )
+                                    }
+                                }
                             }
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                            QrType.entries.drop(2).forEach { type ->
-                                FilterChip(
-                                    selected = selectedType == type,
-                                    onClick = { selectedType = type; qrBitmap = null; generatedPayload = null; message = "Enter the details, then generate." },
-                                    label = { Text(type.label) }
-                                )
-                            }
                         Text("CONTENT", color = Violet, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                         when (selectedType) {
                             QrType.URL -> OutlinedTextField(
@@ -557,6 +553,7 @@ private fun QRCraftApp() {
                                     shape = RoundedCornerShape(14.dp)
                                 )
                                 Text("Enter a name and at least a phone number or email.", color = Muted, fontSize = 12.sp)
+                            }
                             QrType.EMAIL -> {
                                 OutlinedTextField(value = emailAddress, onValueChange = { emailAddress = it; qrBitmap = null; generatedPayload = null }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Recipient email") }, isError = emailAddress.isNotBlank() && fieldErrors.containsKey("emailAddress"), supportingText = { fieldErrors["emailAddress"]?.let { Text(it) } }, shape = RoundedCornerShape(14.dp))
                                 OutlinedTextField(value = emailSubject, onValueChange = { emailSubject = it; qrBitmap = null; generatedPayload = null }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Subject (optional)") }, isError = fieldErrors.containsKey("emailSubject"), supportingText = { fieldErrors["emailSubject"]?.let { Text(it) } }, shape = RoundedCornerShape(14.dp))
@@ -791,7 +788,7 @@ private fun QRCraftApp() {
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("100% on-device generation", color = Muted, fontSize = 11.sp)
-                    Text("QRCraft • v0.6", color = Muted, fontSize = 11.sp)
+                    Text("QRCraft • v0.7", color = Muted, fontSize = 11.sp)
                 }
                 Spacer(Modifier.height(8.dp))
                             }
