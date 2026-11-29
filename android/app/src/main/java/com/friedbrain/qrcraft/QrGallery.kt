@@ -45,27 +45,6 @@ data class QrGalleryEntry(
 )
 
 /**
- * Creates an editor-owned copy of a gallery logo.
- * Gallery files must remain untouched when the editor replaces or resets its logo.
- */
-fun createEditorLogoWorkingCopy(galleryLogo: File, targetDirectory: File): File {
-    require(galleryLogo.isFile) { "The saved logo is missing." }
-    if (!targetDirectory.exists()) {
-        check(targetDirectory.mkdirs()) { "Could not prepare logo storage." }
-    }
-    val workingCopy = File.createTempFile("qrcraft_editor_logo_", ".png", targetDirectory)
-    try {
-        galleryLogo.inputStream().use { input ->
-            workingCopy.outputStream().use { output -> input.copyTo(output) }
-        }
-        return workingCopy
-    } catch (error: Exception) {
-        workingCopy.delete()
-        throw error
-    }
-}
-
-/**
  * Small encryption boundary so repository tests can use deterministic in-memory storage.
  * Production uses an AES/GCM key held by Android Keystore.
  */
@@ -282,7 +261,6 @@ class QrGalleryRepository(
 
         if (!directory.exists()) check(directory.mkdirs()) { "Could not create gallery storage." }
         val safeId = UUID.randomUUID().toString()
-        val encryptImage = entry.type == QrType.WIFI
         val fileName = "qr-$safeId.enc"
         val logoFileName = logoBytes?.takeIf { it.isNotEmpty() }?.let { "qr-$safeId-logo.enc" }
         val imageFile = File(directory, fileName)
