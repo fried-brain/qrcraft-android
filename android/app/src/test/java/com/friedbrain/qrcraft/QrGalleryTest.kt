@@ -171,12 +171,13 @@ class QrGalleryTest {
         val repository = QrGalleryRepository(directory, MemoryMetadataStore())
         val logo = File(temporaryFolder.root, "saved-design-logo.png").apply { writeBytes(byteArrayOf(4, 5, 6)) }
         val saved = repository.save(entry(), byteArrayOf(1, 2, 3), logoBytes = logo.readBytes())
-        val galleryOwnedLogo = repository.loadLogo(saved)!!
-        val editorWorkingCopy = createEditorLogoWorkingCopy(galleryOwnedLogo, temporaryFolder.root)
+        val galleryOwnedLogo = File(directory, saved.logoFileName!!)
+        val editorWorkingCopy = createEditorLogoWorkingCopy(repository.loadLogoBytes(saved)!!, temporaryFolder.root)
 
         assertTrue(editorWorkingCopy.delete())
         assertTrue(galleryOwnedLogo.exists())
-        assertArrayEquals(byteArrayOf(4, 5, 6), galleryOwnedLogo.readBytes())
+        assertFalse(galleryOwnedLogo.readBytes().contentEquals(byteArrayOf(4, 5, 6)))
+        assertArrayEquals(byteArrayOf(4, 5, 6), repository.loadLogoBytes(saved))
     }
 
     @Test fun failedMetadataSaveRollsBackPublishedValueAndPng() {
