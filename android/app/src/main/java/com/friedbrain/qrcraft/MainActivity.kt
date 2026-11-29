@@ -147,6 +147,12 @@ private fun QRCraftApp() {
     var contactName by remember { mutableStateOf("") }
     var contactPhone by remember { mutableStateOf("") }
     var contactEmail by remember { mutableStateOf("") }
+    var emailAddress by remember { mutableStateOf("") }
+    var emailSubject by remember { mutableStateOf("") }
+    var emailBody by remember { mutableStateOf("") }
+    var phoneNumber by remember { mutableStateOf("") }
+    var smsNumber by remember { mutableStateOf("") }
+    var smsMessage by remember { mutableStateOf("") }
     var qrBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var message by remember { mutableStateOf("Choose a QR type and enter its details.") }
     var showScanner by remember { mutableStateOf(false) }
@@ -174,7 +180,13 @@ private fun QRCraftApp() {
             wifiSecurity = wifiSecurity,
             contactName = contactName,
             contactPhone = contactPhone,
-            contactEmail = contactEmail
+            contactEmail = contactEmail,
+            emailAddress = emailAddress,
+            emailSubject = emailSubject,
+            emailBody = emailBody,
+            phoneNumber = phoneNumber,
+            smsNumber = smsNumber,
+            smsMessage = smsMessage
         )
     )
     val logoImportLock = remember { Mutex() }
@@ -192,6 +204,13 @@ private fun QRCraftApp() {
         contactName = restored.contactName
         contactPhone = restored.contactPhone
         contactEmail = restored.contactEmail
+        val actionFields = restoreActionQrFields(entry.type, entry.payload)
+        emailAddress = actionFields.emailAddress
+        emailSubject = actionFields.emailSubject
+        emailBody = actionFields.emailBody
+        phoneNumber = actionFields.phoneNumber
+        smsNumber = actionFields.smsNumber
+        smsMessage = actionFields.smsMessage
         selectedPaletteIndex = entry.paletteIndex
         selectedModuleStyle = entry.moduleStyle
         exportSize = entry.exportSize
