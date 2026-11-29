@@ -794,8 +794,6 @@ private fun QRCraftApp() {
                 Spacer(Modifier.height(8.dp))
                             }
                         }
-                        }
-                    }
                     QrBottomNavigation(
                         selected = selectedDestination,
                         onSelect = { selectedDestination = it }
