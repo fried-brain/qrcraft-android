@@ -567,7 +567,6 @@ private fun QRCraftApp() {
                             }
                         }
                     }
-                }
 
                 Card(modifier = Modifier.fillMaxWidth().border(1.dp, QrGlassTheme.border, RoundedCornerShape(22.dp)), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(22.dp)) {
                     Column(modifier = Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
