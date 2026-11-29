@@ -2,6 +2,7 @@ package com.friedbrain.qrcraft
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -119,6 +120,21 @@ class AndroidKeystoreQrGalleryCrypto : QrGalleryCrypto {
 private object NoOpQrGalleryCrypto : QrGalleryCrypto {
     override fun encrypt(plainBytes: ByteArray) = plainBytes
     override fun decrypt(encryptedBytes: ByteArray) = encryptedBytes
+}
+
+/** Decode gallery thumbnails at a bounded size instead of allocating export-sized bitmaps. */
+fun decodeQrThumbnail(bytes: ByteArray, maxDimension: Int = 256): Bitmap? {
+    if (bytes.isEmpty()) return null
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+    var sample = 1
+    while (maxOf(bounds.outWidth, bounds.outHeight) / sample > maxDimension * 2) sample *= 2
+    val options = BitmapFactory.Options().apply {
+        inSampleSize = sample
+        inPreferredConfig = Bitmap.Config.RGB_565
+    }
+    return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
 }
 
 interface QrGalleryMetadataStore {
