@@ -6,6 +6,11 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
 import java.util.UUID
 
 /**
@@ -31,6 +36,7 @@ data class QrGalleryEntry(
     val exportSize: Int,
     val includeLogo: Boolean,
     val logoFileName: String? = null,
+    val imageEncrypted: Boolean = false,
     val imageFileName: String,
     val createdAt: Long,
     val updatedAt: Long
@@ -57,28 +63,112 @@ fun createEditorLogoWorkingCopy(galleryLogo: File, targetDirectory: File): File 
     }
 }
 
+/**
+ * Small encryption boundary so repository tests can use deterministic in-memory storage.
+ * Production uses an AES/GCM key held by Android Keystore.
+ */
+interface QrGalleryCrypto {
+    fun encrypt(plainBytes: ByteArray): ByteArray
+    fun decrypt(encryptedBytes: ByteArray): ByteArray
+}
+
+class AndroidKeystoreQrGalleryCrypto : QrGalleryCrypto {
+    override fun encrypt(plainBytes: ByteArray): ByteArray {
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
+        val encrypted = cipher.doFinal(plainBytes)
+        return byteArrayOf(cipher.iv.size.toByte()) + cipher.iv + encrypted
+    }
+
+    override fun decrypt(encryptedBytes: ByteArray): ByteArray {
+        require(encryptedBytes.size > 13) { "Encrypted gallery data is incomplete." }
+        val ivLength = encryptedBytes[0].toInt() and 0xff
+        require(ivLength in 12..16 && encryptedBytes.size > 1 + ivLength) {
+            "Encrypted gallery data is invalid."
+        }
+        val iv = encryptedBytes.copyOfRange(1, 1 + ivLength)
+        val ciphertext = encryptedBytes.copyOfRange(1 + ivLength, encryptedBytes.size)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(128, iv))
+        return cipher.doFinal(ciphertext)
+    }
+
+    private fun getOrCreateKey(): SecretKey {
+        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        (store.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }
+        val generator = KeyGenerator.getInstance("AES", "AndroidKeyStore")
+        generator.init(
+            android.security.keystore.KeyGenParameterSpec.Builder(
+                KEY_ALIAS,
+                android.security.keystore.KeyProperties.PURPOSE_ENCRYPT or
+                    android.security.keystore.KeyProperties.PURPOSE_DECRYPT
+            )
+                .setBlockModes(android.security.keystore.KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(android.security.keystore.KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setRandomizedEncryptionRequired(true)
+                .build()
+        )
+        return generator.generateKey()
+    }
+
+    companion object {
+        private const val KEY_ALIAS = "qrcraft_gallery_aes_gcm_v1"
+    }
+}
+
+private object NoOpQrGalleryCrypto : QrGalleryCrypto {
+    override fun encrypt(plainBytes: ByteArray) = plainBytes
+    override fun decrypt(encryptedBytes: ByteArray) = encryptedBytes
+}
+
 interface QrGalleryMetadataStore {
     fun read(): String
     fun write(value: String)
 }
 
-class SharedPreferencesQrGalleryMetadataStore(context: Context) : QrGalleryMetadataStore {
+class SharedPreferencesQrGalleryMetadataStore(
+    context: Context,
+    private val crypto: QrGalleryCrypto = AndroidKeystoreQrGalleryCrypto()
+) : QrGalleryMetadataStore {
     private val preferences = context.getSharedPreferences("qrcraft_gallery", Context.MODE_PRIVATE)
-    override fun read(): String = preferences.getString("entries", "[]") ?: "[]"
+
+    @Synchronized
+    override fun read(): String {
+        val encrypted = preferences.getString("entries_encrypted", null)
+        if (encrypted != null) {
+            val bytes = android.util.Base64.decode(encrypted, android.util.Base64.NO_WRAP)
+            return String(crypto.decrypt(bytes), Charsets.UTF_8)
+        }
+        val legacy = preferences.getString("entries", "[]") ?: "[]"
+        if (legacy != "[]") {
+            // One-time migration: encrypt existing metadata, then remove the plaintext value.
+            val encoded = android.util.Base64.encodeToString(crypto.encrypt(legacy.toByteArray(Charsets.UTF_8)), android.util.Base64.NO_WRAP)
+            check(preferences.edit().putString("entries_encrypted", encoded).remove("entries").commit()) {
+                "Could not protect existing gallery data."
+            }
+        }
+        return legacy
+    }
+
+    @Synchronized
     override fun write(value: String) {
-        val previous = read()
-        if (!preferences.edit().putString("entries", value).commit()) {
-            // SharedPreferences may publish the new value in memory even when disk
-            // persistence fails. Roll back that logical value before surfacing error.
-            preferences.edit().putString("entries", previous).commit()
-            error("Could not save gallery metadata.")
+        val previous = preferences.getString("entries_encrypted", null)
+        val legacyPrevious = preferences.getString("entries", null)
+        val encoded = android.util.Base64.encodeToString(crypto.encrypt(value.toByteArray(Charsets.UTF_8)), android.util.Base64.NO_WRAP)
+        if (!preferences.edit().putString("entries_encrypted", encoded).remove("entries").commit()) {
+            preferences.edit().apply {
+                if (previous == null) remove("entries_encrypted") else putString("entries_encrypted", previous)
+                if (legacyPrevious == null) remove("entries") else putString("entries", legacyPrevious)
+            }.commit()
+            error("Could not save encrypted gallery metadata.")
         }
     }
 }
 
 class QrGalleryRepository(
     private val directory: File,
-    private val metadataStore: QrGalleryMetadataStore
+    private val metadataStore: QrGalleryMetadataStore,
+    private val crypto: QrGalleryCrypto = NoOpQrGalleryCrypto
 ) {
     private fun writeMetadata(value: String) {
         val previous = metadataStore.read()
@@ -111,7 +201,8 @@ class QrGalleryRepository(
 
         if (!directory.exists()) check(directory.mkdirs()) { "Could not create gallery storage." }
         val safeId = UUID.randomUUID().toString()
-        val fileName = "qr-$safeId.png"
+        val encryptImage = entry.type == QrType.WIFI
+        val fileName = if (encryptImage) "qr-$safeId.enc" else "qr-$safeId.png"
         val logoFileName = logoBytes?.takeIf { it.isNotEmpty() }?.let { "qr-$safeId-logo.png" }
         val imageFile = File(directory, fileName)
         val logoFile = logoFileName?.let { File(directory, it) }
@@ -120,12 +211,13 @@ class QrGalleryRepository(
             title = entry.title.trim(),
             imageFileName = fileName,
             logoFileName = logoFileName,
+            imageEncrypted = encryptImage,
             createdAt = System.currentTimeMillis(),
             updatedAt = System.currentTimeMillis()
         )
         try {
             FileOutputStream(imageFile).use { output ->
-                output.write(pngBytes)
+                output.write(if (encryptImage) crypto.encrypt(pngBytes) else pngBytes)
                 output.flush()
                 output.fd.sync()
             }
@@ -179,10 +271,13 @@ class QrGalleryRepository(
 
     fun loadPng(entry: QrGalleryEntry): ByteArray? {
         val fileName = entry.imageFileName
-        if (!Regex("^qr-[a-f0-9-]{36}\\.png$").matches(fileName)) return null
+        if (!Regex("^qr-[a-f0-9-]{36}\\.(png|enc)$").matches(fileName)) return null
         val file = File(directory, fileName)
         if (!file.isFile || file.parentFile?.canonicalFile != directory.canonicalFile) return null
-        return runCatching { file.readBytes().takeIf { it.isNotEmpty() } }.getOrNull()
+        return runCatching {
+            val bytes = file.readBytes().takeIf { it.isNotEmpty() } ?: return@runCatching null
+            if (entry.imageEncrypted) crypto.decrypt(bytes) else bytes
+        }.getOrNull()
     }
 
     fun saveBitmap(
@@ -219,6 +314,7 @@ class QrGalleryRepository(
                     put("exportSize", entry.exportSize)
                     put("includeLogo", entry.includeLogo)
                     put("logoFileName", entry.logoFileName)
+                    put("imageEncrypted", entry.imageEncrypted)
                     put("imageFileName", entry.imageFileName)
                     put("createdAt", entry.createdAt)
                     put("updatedAt", entry.updatedAt)
@@ -249,6 +345,7 @@ class QrGalleryRepository(
                             exportSize = item.getInt("exportSize"),
                             includeLogo = item.getBoolean("includeLogo"),
                             logoFileName = item.optString("logoFileName").takeIf { it.isNotBlank() && it != "null" },
+                            imageEncrypted = item.optBoolean("imageEncrypted", false),
                             imageFileName = item.getString("imageFileName"),
                             createdAt = item.getLong("createdAt"),
                             updatedAt = item.getLong("updatedAt")
