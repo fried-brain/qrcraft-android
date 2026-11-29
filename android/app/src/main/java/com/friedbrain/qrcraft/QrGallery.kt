@@ -37,6 +37,7 @@ data class QrGalleryEntry(
     val exportSize: Int,
     val includeLogo: Boolean,
     val logoFileName: String? = null,
+    val logoEncrypted: Boolean = false,
     val imageEncrypted: Boolean = false,
     val imageFileName: String,
     val createdAt: Long,
@@ -137,6 +138,21 @@ fun decodeQrThumbnail(bytes: ByteArray, maxDimension: Int = 256): Bitmap? {
     return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
 }
 
+fun createEditorLogoWorkingCopy(logoBytes: ByteArray, targetDirectory: File): File {
+    require(logoBytes.isNotEmpty()) { "The saved logo is empty." }
+    if (!targetDirectory.exists()) {
+        check(targetDirectory.mkdirs()) { "Could not prepare logo storage." }
+    }
+    val workingCopy = File.createTempFile("qrcraft_editor_logo_", ".png", targetDirectory)
+    try {
+        workingCopy.writeBytes(logoBytes)
+        return workingCopy
+    } catch (error: Exception) {
+        workingCopy.delete()
+        throw error
+    }
+}
+
 interface QrGalleryMetadataStore {
     fun read(): String
     fun write(value: String)
@@ -199,40 +215,53 @@ class QrGalleryRepository(
     @Synchronized
     fun list(): List<QrGalleryEntry> {
         val entries = decodeEntries(metadataStore.read())
-        val migrated = entries.map { entry ->
-            if (entry.type != QrType.WIFI || entry.imageEncrypted ||
-                !Regex("^qr-[a-f0-9-]{36}\\.png$").matches(entry.imageFileName)
-            ) return@map entry
-            val oldFile = File(directory, entry.imageFileName)
-            if (!oldFile.isFile || oldFile.parentFile?.canonicalFile != directory.canonicalFile) return@map entry
-            val newName = entry.imageFileName.removeSuffix(".png") + ".enc"
-            val newFile = File(directory, newName)
-            try {
-                FileOutputStream(newFile).use { output ->
-                    output.write(crypto.encrypt(oldFile.readBytes()))
-                    output.flush()
-                    output.fd.sync()
+        val stagedFiles = mutableListOf<File>()
+        val legacyFiles = mutableListOf<File>()
+        try {
+            val migrated = entries.map { entry ->
+                var updated = entry
+                if (!updated.imageEncrypted && Regex("^qr-[a-f0-9-]{36}\\.png$").matches(updated.imageFileName)) {
+                    val oldFile = File(directory, updated.imageFileName)
+                    if (oldFile.isFile && oldFile.parentFile?.canonicalFile == directory.canonicalFile) {
+                        val newName = updated.imageFileName.removeSuffix(".png") + ".enc"
+                        val newFile = File(directory, newName)
+                        FileOutputStream(newFile).use { output ->
+                            output.write(crypto.encrypt(oldFile.readBytes()))
+                            output.flush()
+                            output.fd.sync()
+                        }
+                        stagedFiles.add(newFile)
+                        legacyFiles.add(oldFile)
+                        updated = updated.copy(imageFileName = newName, imageEncrypted = true)
+                    }
                 }
-                entry.copy(imageFileName = newName, imageEncrypted = true)
-            } catch (error: Exception) {
-                newFile.delete()
-                throw error
+                val oldLogoName = updated.logoFileName
+                if (oldLogoName != null && !updated.logoEncrypted &&
+                    Regex("^qr-[a-f0-9-]{36}-logo\\.png$").matches(oldLogoName)
+                ) {
+                    val oldLogo = File(directory, oldLogoName)
+                    if (oldLogo.isFile && oldLogo.parentFile?.canonicalFile == directory.canonicalFile) {
+                        val newName = oldLogoName.removeSuffix(".png") + ".enc"
+                        val newLogo = File(directory, newName)
+                        FileOutputStream(newLogo).use { output ->
+                            output.write(crypto.encrypt(oldLogo.readBytes()))
+                            output.flush()
+                            output.fd.sync()
+                        }
+                        stagedFiles.add(newLogo)
+                        legacyFiles.add(oldLogo)
+                        updated = updated.copy(logoFileName = newName, logoEncrypted = true)
+                    }
+                }
+                updated
             }
+            if (migrated != entries) writeMetadata(encodeEntries(migrated))
+            legacyFiles.forEach { it.delete() }
+            return migrated.sortedByDescending { it.updatedAt }
+        } catch (error: Exception) {
+            stagedFiles.forEach { it.delete() }
+            throw error
         }
-        if (migrated != entries) {
-            try {
-                writeMetadata(encodeEntries(migrated))
-                entries.zip(migrated).forEach { (old, new) ->
-                    if (old.imageFileName != new.imageFileName) File(directory, old.imageFileName).delete()
-                }
-            } catch (error: Exception) {
-                migrated.zip(entries).forEach { (new, old) ->
-                    if (new.imageFileName != old.imageFileName) File(directory, new.imageFileName).delete()
-                }
-                throw error
-            }
-        }
-        return migrated.sortedByDescending { it.updatedAt }
     }
 
     fun save(
@@ -254,8 +283,8 @@ class QrGalleryRepository(
         if (!directory.exists()) check(directory.mkdirs()) { "Could not create gallery storage." }
         val safeId = UUID.randomUUID().toString()
         val encryptImage = entry.type == QrType.WIFI
-        val fileName = if (encryptImage) "qr-$safeId.enc" else "qr-$safeId.png"
-        val logoFileName = logoBytes?.takeIf { it.isNotEmpty() }?.let { "qr-$safeId-logo.png" }
+        val fileName = "qr-$safeId.enc"
+        val logoFileName = logoBytes?.takeIf { it.isNotEmpty() }?.let { "qr-$safeId-logo.enc" }
         val imageFile = File(directory, fileName)
         val logoFile = logoFileName?.let { File(directory, it) }
         val saved = entry.copy(
@@ -263,19 +292,20 @@ class QrGalleryRepository(
             title = entry.title.trim(),
             imageFileName = fileName,
             logoFileName = logoFileName,
-            imageEncrypted = encryptImage,
+            logoEncrypted = logoFileName != null,
+            imageEncrypted = true,
             createdAt = System.currentTimeMillis(),
             updatedAt = System.currentTimeMillis()
         )
         try {
             FileOutputStream(imageFile).use { output ->
-                output.write(if (encryptImage) crypto.encrypt(pngBytes) else pngBytes)
+                output.write(crypto.encrypt(pngBytes))
                 output.flush()
                 output.fd.sync()
             }
             if (logoFile != null && logoBytes != null) {
                 FileOutputStream(logoFile).use { output ->
-                    output.write(logoBytes)
+                    output.write(crypto.encrypt(logoBytes))
                     output.flush()
                     output.fd.sync()
                 }
@@ -314,11 +344,15 @@ class QrGalleryRepository(
         return true
     }
 
-    fun loadLogo(entry: QrGalleryEntry): File? {
+    fun loadLogoBytes(entry: QrGalleryEntry): ByteArray? {
         val name = entry.logoFileName ?: return null
-        if (!Regex("^qr-[a-f0-9-]{36}-logo\\.png$").matches(name)) return null
+        if (!Regex("^qr-[a-f0-9-]{36}-logo\\.(png|enc)$").matches(name)) return null
         val file = File(directory, name)
-        return file.takeIf { it.isFile && it.parentFile?.canonicalFile == directory.canonicalFile }
+        if (!file.isFile || file.parentFile?.canonicalFile != directory.canonicalFile) return null
+        return runCatching {
+            val bytes = file.readBytes().takeIf { it.isNotEmpty() } ?: return@runCatching null
+            if (entry.logoEncrypted) crypto.decrypt(bytes) else bytes
+        }.getOrNull()
     }
 
     fun loadPng(entry: QrGalleryEntry): ByteArray? {
@@ -366,6 +400,7 @@ class QrGalleryRepository(
                     put("exportSize", entry.exportSize)
                     put("includeLogo", entry.includeLogo)
                     put("logoFileName", entry.logoFileName)
+                    put("logoEncrypted", entry.logoEncrypted)
                     put("imageEncrypted", entry.imageEncrypted)
                     put("imageFileName", entry.imageFileName)
                     put("createdAt", entry.createdAt)
@@ -397,6 +432,7 @@ class QrGalleryRepository(
                             exportSize = item.getInt("exportSize"),
                             includeLogo = item.getBoolean("includeLogo"),
                             logoFileName = item.optString("logoFileName").takeIf { it.isNotBlank() && it != "null" },
+                            logoEncrypted = item.optBoolean("logoEncrypted", false),
                             imageEncrypted = item.optBoolean("imageEncrypted", false),
                             imageFileName = item.getString("imageFileName"),
                             createdAt = item.getLong("createdAt"),
