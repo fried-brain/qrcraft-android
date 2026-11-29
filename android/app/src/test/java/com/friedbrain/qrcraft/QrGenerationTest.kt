@@ -145,4 +145,15 @@ class QrGenerationTest {
         )
     }
 
+    @Test
+    fun roundedModulesUseSoftenedSquareCornersNotCircularDots() {
+        val moduleSize = 10f
+        val roundedRadius = qrModuleCornerRadius(moduleSize)
+        val dotRadius = qrModuleDotRadius(moduleSize)
+
+        assertTrue(roundedRadius > 0f)
+        assertTrue(roundedRadius < moduleSize / 4f)
+        assertTrue(dotRadius > roundedRadius)
+    }
+
 }
