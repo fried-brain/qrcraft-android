@@ -20,6 +20,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,7 +39,7 @@ import java.util.Date
 @Composable
 fun QrGalleryScreen(
     entries: List<QrGalleryEntry>,
-    imageFor: (QrGalleryEntry) -> Bitmap?,
+    imageFor: suspend (QrGalleryEntry) -> Bitmap?,
     onOpen: (QrGalleryEntry) -> Unit,
     onRename: (String, String) -> Unit,
     onDelete: (String) -> Unit
@@ -87,10 +90,12 @@ fun QrGalleryScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
-                            val bitmap = remember(entry.id, entry.updatedAt) { imageFor(entry) }
-                            if (bitmap != null) {
+                            val thumbnail by produceState<Bitmap?>(initialValue = null, key1 = entry.id, key2 = entry.updatedAt) {
+                                value = withContext(Dispatchers.IO) { imageFor(entry) }
+                            }
+                            if (thumbnail != null) {
                                 Image(
-                                    bitmap = bitmap.asImageBitmap(),
+                                    bitmap = thumbnail!!.asImageBitmap(),
                                     contentDescription = "QR thumbnail for ${entry.title}",
                                     modifier = Modifier.size(88.dp)
                                 )
