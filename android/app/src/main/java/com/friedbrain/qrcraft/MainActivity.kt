@@ -480,18 +480,6 @@ private fun QRCraftApp() {
                                     label = { Text(type.label) }
                                 )
                             }
-                            QrType.EMAIL -> {
-                                OutlinedTextField(value = emailAddress, onValueChange = { emailAddress = it; qrBitmap = null; generatedPayload = null }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Recipient email") }, isError = emailAddress.isNotBlank() && fieldErrors.containsKey("emailAddress"), supportingText = { fieldErrors["emailAddress"]?.let { Text(it) } }, shape = RoundedCornerShape(14.dp))
-                                OutlinedTextField(value = emailSubject, onValueChange = { emailSubject = it; qrBitmap = null; generatedPayload = null }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Subject (optional)") }, isError = fieldErrors.containsKey("emailSubject"), supportingText = { fieldErrors["emailSubject"]?.let { Text(it) } }, shape = RoundedCornerShape(14.dp))
-                                OutlinedTextField(value = emailBody, onValueChange = { emailBody = it; qrBitmap = null; generatedPayload = null }, modifier = Modifier.fillMaxWidth(), minLines = 3, label = { Text("Message (optional)") }, isError = fieldErrors.containsKey("emailBody"), supportingText = { fieldErrors["emailBody"]?.let { Text(it) } }, shape = RoundedCornerShape(14.dp))
-                            }
-                            QrType.PHONE -> OutlinedTextField(value = phoneNumber, onValueChange = { phoneNumber = it; qrBitmap = null; generatedPayload = null }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Phone number") }, isError = phoneNumber.isNotBlank() && fieldErrors.containsKey("phoneNumber"), supportingText = { fieldErrors["phoneNumber"]?.let { Text(it) } }, shape = RoundedCornerShape(14.dp))
-                            QrType.SMS -> {
-                                OutlinedTextField(value = smsNumber, onValueChange = { smsNumber = it; qrBitmap = null; generatedPayload = null }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Phone number") }, isError = smsNumber.isNotBlank() && fieldErrors.containsKey("smsNumber"), supportingText = { fieldErrors["smsNumber"]?.let { Text(it) } }, shape = RoundedCornerShape(14.dp))
-                                OutlinedTextField(value = smsMessage, onValueChange = { smsMessage = it; qrBitmap = null; generatedPayload = null }, modifier = Modifier.fillMaxWidth(), minLines = 3, label = { Text("SMS message (optional)") }, isError = fieldErrors.containsKey("smsMessage"), supportingText = { fieldErrors["smsMessage"]?.let { Text(it) } }, shape = RoundedCornerShape(14.dp))
-                            }
-                        }
-
                         Text("CONTENT", color = Violet, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                         when (selectedType) {
                             QrType.URL -> OutlinedTextField(
@@ -569,6 +557,16 @@ private fun QRCraftApp() {
                                     shape = RoundedCornerShape(14.dp)
                                 )
                                 Text("Enter a name and at least a phone number or email.", color = Muted, fontSize = 12.sp)
+                            QrType.EMAIL -> {
+                                OutlinedTextField(value = emailAddress, onValueChange = { emailAddress = it; qrBitmap = null; generatedPayload = null }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Recipient email") }, isError = emailAddress.isNotBlank() && fieldErrors.containsKey("emailAddress"), supportingText = { fieldErrors["emailAddress"]?.let { Text(it) } }, shape = RoundedCornerShape(14.dp))
+                                OutlinedTextField(value = emailSubject, onValueChange = { emailSubject = it; qrBitmap = null; generatedPayload = null }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Subject (optional)") }, isError = fieldErrors.containsKey("emailSubject"), supportingText = { fieldErrors["emailSubject"]?.let { Text(it) } }, shape = RoundedCornerShape(14.dp))
+                                OutlinedTextField(value = emailBody, onValueChange = { emailBody = it; qrBitmap = null; generatedPayload = null }, modifier = Modifier.fillMaxWidth(), minLines = 3, label = { Text("Message (optional)") }, isError = fieldErrors.containsKey("emailBody"), supportingText = { fieldErrors["emailBody"]?.let { Text(it) } }, shape = RoundedCornerShape(14.dp))
+                            }
+                            QrType.PHONE -> OutlinedTextField(value = phoneNumber, onValueChange = { phoneNumber = it; qrBitmap = null; generatedPayload = null }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Phone number") }, isError = phoneNumber.isNotBlank() && fieldErrors.containsKey("phoneNumber"), supportingText = { fieldErrors["phoneNumber"]?.let { Text(it) } }, shape = RoundedCornerShape(14.dp))
+                            QrType.SMS -> {
+                                OutlinedTextField(value = smsNumber, onValueChange = { smsNumber = it; qrBitmap = null; generatedPayload = null }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Phone number") }, isError = smsNumber.isNotBlank() && fieldErrors.containsKey("smsNumber"), supportingText = { fieldErrors["smsNumber"]?.let { Text(it) } }, shape = RoundedCornerShape(14.dp))
+                                OutlinedTextField(value = smsMessage, onValueChange = { smsMessage = it; qrBitmap = null; generatedPayload = null }, modifier = Modifier.fillMaxWidth(), minLines = 3, label = { Text("SMS message (optional)") }, isError = fieldErrors.containsKey("smsMessage"), supportingText = { fieldErrors["smsMessage"]?.let { Text(it) } }, shape = RoundedCornerShape(14.dp))
+                            }
                             }
                         }
 
