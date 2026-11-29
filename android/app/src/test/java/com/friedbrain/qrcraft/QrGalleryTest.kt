@@ -98,6 +98,20 @@ class QrGalleryTest {
         assertArrayEquals(png, repository.loadPng(saved))
     }
 
+    @Test fun urlQrImagesAndCustomLogosAreEncryptedAtRest() {
+        val directory = temporaryFolder.newFolder("encrypted-url-and-logo")
+        val repository = QrGalleryRepository(directory, MemoryMetadataStore(), TestGalleryCrypto())
+        val png = "URL QR PNG".toByteArray()
+        val logo = "custom logo PNG".toByteArray()
+        val saved = repository.save(entry(), png, logoBytes = logo)
+        assertTrue(saved.imageEncrypted)
+        assertTrue(saved.logoEncrypted)
+        assertFalse(File(directory, saved.imageFileName).readBytes().contentEquals(png))
+        assertFalse(File(directory, saved.logoFileName!!).readBytes().contentEquals(logo))
+        assertArrayEquals(png, repository.loadPng(saved))
+        assertArrayEquals(logo, repository.loadLogoBytes(saved))
+    }
+
     @Test fun legacyWifiGalleryImageIsMigratedToEncryptedStorage() {
         val directory = temporaryFolder.newFolder("legacy-wifi")
         val store = MemoryMetadataStore()
@@ -146,7 +160,8 @@ class QrGalleryTest {
         val logo = File(temporaryFolder.root, "custom-logo.png").apply { writeBytes(byteArrayOf(9, 8, 7)) }
         val saved = repository.save(entry(), byteArrayOf(1, 2, 3), logoBytes = logo.readBytes())
         assertNotNull(saved.logoFileName)
-        assertArrayEquals(byteArrayOf(9, 8, 7), repository.loadLogo(saved)?.readBytes())
+        assertTrue(saved.logoEncrypted)
+        assertArrayEquals(byteArrayOf(9, 8, 7), repository.loadLogoBytes(saved))
         val restored = QrGalleryRepository.decodeEntries(QrGalleryRepository.encodeEntries(listOf(saved))).single()
         assertEquals(saved.logoFileName, restored.logoFileName)
     }
