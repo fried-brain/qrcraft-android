@@ -196,8 +196,44 @@ class QrGalleryRepository(
         }
     }
 
-    fun list(): List<QrGalleryEntry> = decodeEntries(metadataStore.read())
-        .sortedByDescending { it.updatedAt }
+    @Synchronized
+    fun list(): List<QrGalleryEntry> {
+        val entries = decodeEntries(metadataStore.read())
+        val migrated = entries.map { entry ->
+            if (entry.type != QrType.WIFI || entry.imageEncrypted ||
+                !Regex("^qr-[a-f0-9-]{36}\\.png$").matches(entry.imageFileName)
+            ) return@map entry
+            val oldFile = File(directory, entry.imageFileName)
+            if (!oldFile.isFile || oldFile.parentFile?.canonicalFile != directory.canonicalFile) return@map entry
+            val newName = entry.imageFileName.removeSuffix(".png") + ".enc"
+            val newFile = File(directory, newName)
+            try {
+                FileOutputStream(newFile).use { output ->
+                    output.write(crypto.encrypt(oldFile.readBytes()))
+                    output.flush()
+                    output.fd.sync()
+                }
+                entry.copy(imageFileName = newName, imageEncrypted = true)
+            } catch (error: Exception) {
+                newFile.delete()
+                throw error
+            }
+        }
+        if (migrated != entries) {
+            try {
+                writeMetadata(encodeEntries(migrated))
+                entries.zip(migrated).forEach { (old, new) ->
+                    if (old.imageFileName != new.imageFileName) File(directory, old.imageFileName).delete()
+                }
+            } catch (error: Exception) {
+                migrated.zip(entries).forEach { (new, old) ->
+                    if (new.imageFileName != old.imageFileName) File(directory, new.imageFileName).delete()
+                }
+                throw error
+            }
+        }
+        return migrated.sortedByDescending { it.updatedAt }
+    }
 
     fun save(
         entry: QrGalleryEntry,
