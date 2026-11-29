@@ -3,6 +3,7 @@ package com.friedbrain.qrcraft
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.util.LruCache
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
@@ -117,6 +118,7 @@ private fun QRCraftApp() {
             galleryCrypto
         )
     }
+    val galleryThumbnailCache = remember { LruCache<String, Bitmap>(4 * 1024) }
     var galleryEntries by remember { mutableStateOf(galleryRepository.list()) }
     var selectedDestination by remember { mutableStateOf(QrDestination.HOME) }
     var generatedPayload by remember { mutableStateOf<String?>(null) }
@@ -233,6 +235,7 @@ private fun QRCraftApp() {
                     }
                 }
                 result.onSuccess { file ->
+                    customLogoFile?.takeIf { it.name.startsWith("qrcraft_editor_logo_") }?.delete()
                     customLogoFile = file
                     qrBitmap = null
                     message = "Your logo is ready. Generate again to apply it."
@@ -304,7 +307,10 @@ private fun QRCraftApp() {
                                 QrHomeScreen(
                                     recentEntries = galleryEntries,
                                     imageFor = { entry ->
-                                        galleryRepository.loadPng(entry)?.let(::decodeQrThumbnail)
+                                        val key = "${entry.id}:${entry.updatedAt}"
+                                        galleryThumbnailCache.get(key) ?: galleryRepository.loadPng(entry)
+                                            ?.let(::decodeQrThumbnail)
+                                            ?.also { galleryThumbnailCache.put(key, it) }
                                     },
                                     onCreate = { selectedDestination = QrDestination.CREATE },
                                     onScan = { showScanner = true },
